@@ -1,0 +1,13 @@
+name: AerVexUI
+version: 1.0.0
+main: com.aermini.vexui.AerVexUI
+depend: [VexView]
+softdepend: [PlaceholderAPI]
+commands:
+  aervexui:
+    permission: aervexui.admin
+permissions:
+  aervexui.admin:
+    default: op
+  aervexui.use:
+    default: true

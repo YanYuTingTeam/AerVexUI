@@ -1,0 +1,51 @@
+window:
+  title: '[local]bg.png'
+  x: -1
+  y: -1
+  width: 200
+  height: 150
+  closable: true
+
+groups:
+  main:
+    title_text:
+      x: '10'
+      y: '10'
+      width: '180'
+      height: '20'
+      type: 'text'
+      text:
+        - '§6§lAerVexUI Demo'
+      scale: 1.2
+
+    info_text:
+      x: '10'
+      y: '(main.title_text.y + 25)'
+      width: '180'
+      height: '20'
+      type: 'text'
+      text:
+        - '§7Hello, %player_name%!'
+        - '§7Level: %player_level%'
+
+    open_btn:
+      x: '60'
+      y: '(main.info_text.y + 30)'
+      width: '80'
+      height: '20'
+      assets: '[local]btn_normal.png'
+      assets2: '[local]btn_hover.png'
+      type: 'button'
+      text: 'Click Me'
+      event:
+        onClick:
+          - '--if java:player.hasPermission("aervexui.use")'
+          - '-msg §aYou clicked the button!'
+          - '--else'
+          - '-msg §cNo permission!'
+          - '--exitif'
+
+events:
+  sample_event:
+    onClick:
+      - '-msg §eevent-> onClick'
