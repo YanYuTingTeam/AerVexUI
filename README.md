@@ -8,6 +8,10 @@
 - VexView >=2.6.10
 - PlaceholderAPI (可选)
 
+## 获取插件
+
+前往 [Actions](../../actions) 页面，点击最近一次构建，在底部 **Artifacts** 区域下载 `AerVexUI` 压缩包，解压后即可得到 JAR 文件。
+
 ## 安装
 
 1. 将 `VexView.jar` 放入服务端 `plugins/` 目录
