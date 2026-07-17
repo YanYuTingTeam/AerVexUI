@@ -9,6 +9,7 @@ import lk.vexview.event.gui.VexGuiOpenEvent;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerQuitEvent;
 import java.util.List;
 import java.util.Map;
 
@@ -46,5 +47,10 @@ public class GuiLifecycleListener implements Listener {
             }
         }
         guiManager.onGuiClose(player);
+    }
+
+    @EventHandler
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        guiManager.closeSmallWindow(event.getPlayer());
     }
 }

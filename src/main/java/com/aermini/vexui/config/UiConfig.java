@@ -8,6 +8,8 @@ public class UiConfig {
     private Map<String, Object> window = new LinkedHashMap<>();
     private Map<String, Map<String, ComponentData>> groups = new LinkedHashMap<>();
     private Map<String, Map<String, java.util.List<String>>> events = new LinkedHashMap<>();
+    private boolean noPointer = false;
+    private int renderTime = Integer.MAX_VALUE;
     public String getFileName() { return fileName; }
     public void setFileName(String fileName) { this.fileName = fileName; }
     public Map<String, Object> getWindow() { return window; }
@@ -16,6 +18,10 @@ public class UiConfig {
     public void setGroups(Map<String, Map<String, ComponentData>> groups) { this.groups = groups; }
     public Map<String, Map<String, java.util.List<String>>> getEvents() { return events; }
     public void setEvents(Map<String, Map<String, java.util.List<String>>> events) { this.events = events; }
+    public boolean isNoPointer() { return noPointer; }
+    public void setNoPointer(boolean noPointer) { this.noPointer = noPointer; }
+    public int getRenderTime() { return renderTime; }
+    public void setRenderTime(int renderTime) { this.renderTime = renderTime; }
     public ComponentData findComponent(String groupId, String reactId) {
         Map<String, ComponentData> group = groups.get(groupId);
         if (group == null) return null;

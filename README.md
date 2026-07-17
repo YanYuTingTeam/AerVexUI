@@ -36,6 +36,9 @@
 ### 基本结构
 
 ```yaml
+no-pointer: false # true->不呼出鼠标, false=普通交互GUI. true了可以当成hud用
+render-time: 114514 # nopointer下 UI的显示时长, 单位tick. 不写默认永久
+
 window:
   title: '<背景贴图URL>'
   x: -1                    # -1 = 居中
@@ -73,6 +76,15 @@ events:
 | `width` | int | GUI 宽度                             |
 | `height` | int | GUI 高度                             |
 | `closable` | boolean | 是否允许玩家通过 Esc/E 键关闭. 默认 `true`      |
+
+### 顶层字段
+
+| 字段 | 类型 | 默认值 | 说明                                                |
+|------|------|--------|---------------------------------------------------|
+| `no-pointer` | boolean | `false` | 不呼出鼠标指针. `true` 时玩家可正常操作游戏, UI上的`button`类型组件可以通过打开聊天栏时用鼠标点击 |
+| `render-time` | int | `2147483647` | 组件显示时长(tick, 1秒=20tick). 仅 `no-pointer: true` 时生效 |
+
+HUD 模式下 `input` 类型组件不支持, 会被跳过. 按钮点击依赖 VexView 的 `ButtonClickEvent`
 
 ### 组件通用字段
 

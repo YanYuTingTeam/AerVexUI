@@ -38,6 +38,9 @@ public class ConfigLoader {
         UiConfig config = new UiConfig();
         config.setFileName(file.getName().replace(".yml", ""));
 
+        config.setNoPointer(yaml.getBoolean("no-pointer", false));
+        config.setRenderTime(yaml.getInt("render-time", Integer.MAX_VALUE));
+
         ConfigurationSection windowSec = yaml.getConfigurationSection("window");
         if (windowSec != null) {
             Map<String, Object> window = new LinkedHashMap<>();

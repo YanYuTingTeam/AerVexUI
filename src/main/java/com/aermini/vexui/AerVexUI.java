@@ -55,6 +55,7 @@ public class AerVexUI extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        guiManager.closeAllSmallWindows();
         getLogger().info("AerVexUI 已禁用");
     }
 

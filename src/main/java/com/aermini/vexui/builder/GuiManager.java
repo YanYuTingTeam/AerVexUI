@@ -7,7 +7,13 @@ import com.aermini.vexui.config.UiConfig;
 import com.aermini.vexui.engine.PlaceholderEngine;
 import lk.vexview.api.VexViewAPI;
 import lk.vexview.gui.VexGui;
+import lk.vexview.hud.VexButtonShow;
+import lk.vexview.hud.VexImageShow;
+import lk.vexview.hud.VexTextShow;
+import lk.vexview.gui.components.VexButton;
 import lk.vexview.gui.components.VexComponents;
+import lk.vexview.gui.components.VexImage;
+import lk.vexview.gui.components.VexText;
 import org.bukkit.entity.Player;
 import java.io.File;
 import java.util.*;
@@ -16,6 +22,7 @@ public class GuiManager {
     private final AerVexUI plugin;
     private Map<String, UiConfig> loadedConfigs = new LinkedHashMap<>();
     private Map<UUID, UiConfig> openPlayerGuis = new HashMap<>();
+    private Map<UUID, UiConfig> permanentSmallWindows = new HashMap<>();
     public GuiManager(AerVexUI p) {
         this.plugin = p;
     }
@@ -45,6 +52,8 @@ public class GuiManager {
             return;
         }
 
+        closeSmallWindow(player);
+
         ComponentBuilder.evaluateAllExpressions(config);
         ComponentBuilder.buildAllComponents(config, player);
         Map<String, Object> win = config.getWindow();
@@ -65,6 +74,28 @@ public class GuiManager {
                     components.add(vc);
                 }
             }
+        }
+
+        if (config.isNoPointer()) {
+            int renderTime = config.getRenderTime();
+            int idx = 0;
+            for (VexComponents vc : components) {
+                String id = "aervexui_hud_" + idx;
+                if (vc instanceof VexImage) {
+                    VexImageShow show = new VexImageShow(id, (VexImage) vc, renderTime);
+                    VexViewAPI.sendHUD(player, show);
+                } else if (vc instanceof VexButton) {
+                    VexButtonShow show = new VexButtonShow(id, (VexButton) vc, renderTime);
+                    VexViewAPI.sendHUD(player, show);
+                } else if (vc instanceof VexText) {
+                    VexTextShow show = new VexTextShow(id, (VexText) vc, renderTime);
+                    VexViewAPI.sendHUD(player, show);
+                }
+                idx++;
+            }
+            permanentSmallWindows.put(player.getUniqueId(), config);
+            openPlayerGuis.put(player.getUniqueId(), config);
+            return;
         }
 
         VexGui gui = new VexGui(bgUrl, x, y, w, h, components);
@@ -99,5 +130,30 @@ public class GuiManager {
         if (val instanceof Boolean) return (Boolean) val;
         if (val != null) return Boolean.parseBoolean(val.toString());
         return def;
+    }
+
+    public UiConfig getPermanentSmallWindow(Player player) {
+        return permanentSmallWindows.get(player.getUniqueId());
+    }
+
+    public void closeSmallWindow(Player player) {
+        UUID uid = player.getUniqueId();
+        if (!permanentSmallWindows.containsKey(uid)) return;
+        for (int i = 0; i < 200; i++) {
+            VexViewAPI.removeHUD(player, "aervexui_hud_" + i);
+        }
+        permanentSmallWindows.remove(uid);
+    }
+
+    public void closeAllSmallWindows() {
+        for (UUID uid : permanentSmallWindows.keySet()) {
+            Player p = plugin.getServer().getPlayer(uid);
+            if (p != null && p.isOnline()) {
+                for (int i = 0; i < 200; i++) {
+                    VexViewAPI.removeHUD(p, "aervexui_hud_" + i);
+                }
+            }
+        }
+        permanentSmallWindows.clear();
     }
 }
