@@ -8,6 +8,7 @@ window:
 
 no-pointer: false # true->不呼出鼠标, false=普通交互GUI. true了可以当成hud用
 render-time: 114514 # nopointer下 UI的显示时长, 单位tick. 不写默认永久
+origin: left-top # 坐标系原点
 
 groups:
   main:

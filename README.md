@@ -38,11 +38,12 @@
 ```yaml
 no-pointer: false # true->不呼出鼠标, false=普通交互GUI. true了可以当成hud用
 render-time: 114514 # nopointer下 UI的显示时长, 单位tick. 不写默认永久
+origin: left-top # 坐标系原点
 
 window:
   title: '<背景贴图URL>'
-  x: -1                    # -1 = 居中
-  y: -1
+  x: 0
+  y: 0
   width: 200
   height: 150
   closable: true
@@ -71,10 +72,10 @@ events:
 | 字段 | 类型 | 说明                                 |
 |------|------|------------------------------------|
 | `title` | String | GUI 背景贴图url |
-| `x` | int | GUI 显示 X 坐标              |
-| `y` | int | GUI 显示 Y 坐标              |
-| `width` | int | GUI 宽度                             |
-| `height` | int | GUI 高度                             |
+| `x` | String | GUI 显示 X 坐标              |
+| `y` | String | GUI 显示 Y 坐标              |
+| `width` | String | GUI 宽度                             |
+| `height` | String | GUI 高度                             |
 | `closable` | boolean | 是否允许玩家通过 Esc/E 键关闭. 默认 `true`      |
 
 ### 顶层字段
@@ -83,8 +84,40 @@ events:
 |------|------|--------|---------------------------------------------------|
 | `no-pointer` | boolean | `false` | 不呼出鼠标指针. `true` 时玩家可正常操作游戏, UI上的`button`类型组件可以通过打开聊天栏时用鼠标点击 |
 | `render-time` | int | `2147483647` | 组件显示时长(tick, 1秒=20tick). 仅 `no-pointer: true` 时生效 |
+| `origin` | String | `left-top` | 坐标原点，决定 x/y 的参考位置 |
 
-HUD 模式下 `input` 类型组件不支持, 会被跳过. 按钮点击依赖 VexView 的 `ButtonClickEvent`
+HUD 模式(`no-pointer`)下 `input` 类型组件不支持, 会被跳过. 按钮点击依赖 VexView 的 `ButtonClickEvent`
+
+### 坐标原点 (origin)
+
+| 原点值 | 说明                      |
+|--------|-------------------------|
+| `left-top` | 左上角(默认). x 向右, y 向下     |
+| `left-bottom` | 左下角. x 向右, y 向上         |
+| `left-center` | 左侧居中. x 向右, y 从中心上下偏移   |
+| `right-top` | 右上角. x 从右向左, y 向下       |
+| `right-bottom` | 右下角. x 从右向左, y 向上       |
+| `right-center` | 右侧居中. x 从右向左, y 从中心上下偏移 |
+| `center-top` | 正上方居中. x 从中心左右偏移, y 向下  |
+| `center-bottom` | 正下方居中. x 从中心左右偏移, y 向上  |
+| `center-center` | 正中心                     |
+
+原点同时影响 `window` 位置和组件坐标
+
+### 单位
+
+`x` `y` `width` `height` 支持以下单位
+
+| 单位 | 示例            | 说明 |
+|------|---------------|------|
+| `px` | `100`或`100px` | 像素(默认) |
+| `%` | `50%`         | 相对于父容器(GUI = window, HUD = 屏幕) |
+| `vw` | `50vw`        | 相对于屏幕宽度 |
+| `vh` | `50vh`        | 相对于屏幕高度 |
+
+用法实际上就跟`html`是一样的
+
+不带单位时默认为`px`. 单位可以和表达式混合使用 比如 `'(50 + 10)%`
 
 ### 组件通用字段
 

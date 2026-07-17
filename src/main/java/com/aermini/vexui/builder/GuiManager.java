@@ -5,6 +5,7 @@ import com.aermini.vexui.config.ComponentData;
 import com.aermini.vexui.config.ConfigLoader;
 import com.aermini.vexui.config.UiConfig;
 import com.aermini.vexui.engine.PlaceholderEngine;
+import com.aermini.vexui.engine.UnitResolver;
 import lk.vexview.api.VexViewAPI;
 import lk.vexview.gui.VexGui;
 import lk.vexview.hud.VexButtonShow;
@@ -54,6 +55,7 @@ public class GuiManager {
 
         closeSmallWindow(player);
 
+        UnitResolver.resolveUnits(config, player);
         ComponentBuilder.evaluateAllExpressions(config);
         ComponentBuilder.buildAllComponents(config, player);
         Map<String, Object> win = config.getWindow();

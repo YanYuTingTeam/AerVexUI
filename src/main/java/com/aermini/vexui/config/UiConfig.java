@@ -10,6 +10,7 @@ public class UiConfig {
     private Map<String, Map<String, java.util.List<String>>> events = new LinkedHashMap<>();
     private boolean noPointer = false;
     private int renderTime = Integer.MAX_VALUE;
+    private String origin = "left-top";
     public String getFileName() { return fileName; }
     public void setFileName(String fileName) { this.fileName = fileName; }
     public Map<String, Object> getWindow() { return window; }
@@ -22,6 +23,8 @@ public class UiConfig {
     public void setNoPointer(boolean noPointer) { this.noPointer = noPointer; }
     public int getRenderTime() { return renderTime; }
     public void setRenderTime(int renderTime) { this.renderTime = renderTime; }
+    public String getOrigin() { return origin; }
+    public void setOrigin(String origin) { this.origin = origin; }
     public ComponentData findComponent(String groupId, String reactId) {
         Map<String, ComponentData> group = groups.get(groupId);
         if (group == null) return null;

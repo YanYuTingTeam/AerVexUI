@@ -40,6 +40,7 @@ public class ConfigLoader {
 
         config.setNoPointer(yaml.getBoolean("no-pointer", false));
         config.setRenderTime(yaml.getInt("render-time", Integer.MAX_VALUE));
+        config.setOrigin(yaml.getString("origin", "left-top"));
 
         ConfigurationSection windowSec = yaml.getConfigurationSection("window");
         if (windowSec != null) {
