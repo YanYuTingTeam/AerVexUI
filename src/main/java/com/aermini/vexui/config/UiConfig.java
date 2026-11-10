@@ -11,6 +11,7 @@ public class UiConfig {
     private boolean noPointer = false;
     private int renderTime = Integer.MAX_VALUE;
     private String origin = "left-top";
+    private boolean animTimeMode = false;
     public String getFileName() { return fileName; }
     public void setFileName(String fileName) { this.fileName = fileName; }
     public Map<String, Object> getWindow() { return window; }
@@ -25,6 +26,8 @@ public class UiConfig {
     public void setRenderTime(int renderTime) { this.renderTime = renderTime; }
     public String getOrigin() { return origin; }
     public void setOrigin(String origin) { this.origin = origin; }
+    public boolean isAnimTimeMode() { return animTimeMode; }
+    public void setAnimTimeMode(boolean animTimeMode) { this.animTimeMode = animTimeMode; }
     public ComponentData findComponent(String groupId, String reactId) {
         Map<String, ComponentData> group = groups.get(groupId);
         if (group == null) return null;

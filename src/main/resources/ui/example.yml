@@ -7,11 +7,20 @@ window:
   closable: true
 
 no-pointer: false # true->不呼出鼠标, false=普通交互GUI. true了可以当成hud用
-render-time: 114514 # nopointer下 UI的显示时长, 单位tick. 不写默认永久
+render-time: 114514 # nopointer下 UI的显示时长, 单位tick. 不写默认永久. 也可以写animtime, 播完动画自动关闭
 origin: left-top # 坐标系原点
 
 groups:
   main:
+    title_bg:
+      x: '10'
+      y: '10'
+      width: '180'
+      height: '20'
+      type: 'color'
+      color: '#336699'
+      opacity: 0.5
+
     title_text:
       x: '10'
       y: '10'

@@ -83,7 +83,7 @@ events:
 | 字段 | 类型 | 默认值 | 说明                                                |
 |------|------|--------|---------------------------------------------------|
 | `no-pointer` | boolean | `false` | 不呼出鼠标指针. `true` 时玩家可正常操作游戏, UI上的`button`类型组件可以通过打开聊天栏时用鼠标点击 |
-| `render-time` | int | `2147483647` | 组件显示时长(tick, 1秒=20tick). 仅 `no-pointer: true` 时生效 |
+| `render-time` | int/String | `2147483647` | 组件显示时长(tick, 1秒=20tick). 仅 `no-pointer: true` 时生效. 设为 `animtime` 时, 播完所有动画后自动关闭HUD |
 | `origin` | String | `left-top` | 坐标原点，决定 x/y 的参考位置 |
 
 HUD 模式(`no-pointer`)下 `input` 类型组件不支持, 会被跳过. 按钮点击依赖 VexView 的 `ButtonClickEvent`
@@ -129,8 +129,11 @@ HUD 模式(`no-pointer`)下 `input` 类型组件不支持, 会被跳过. 按钮�
 | `y` | String | Y 坐标                           |
 | `width` | String | 宽度                             |
 | `height` | String | 高度                             |
-| `type` | String | 组件类型 `image`、`button`、`text`、`input` |
+| `type` | String | 组件类型 `image`、`button`、`text`、`input`、`color` |
 | `event` | Object | 事件定义 (内联或引用)                         |
+| `color` | String | 色块颜色(十六进制, 如 `#FF5500`), 仅 `type: color` 时生效 |
+| `opacity` | double | 色块透明度 `0.0`~`1.0`, 默认 `1.0`, 仅 `type: color` 时生效 |
+| `animation` | Object | 动画配置, 详见[动画系统](#动画系统-animation)章节 |
 
 ---
 
@@ -216,6 +219,28 @@ search_box:
 | `maxString` | 最大输入字数，默认 `50` |
 | `id` | 输入框 ID，同一 GUI 内不可重复 |
 | `text` | 预置文本内容 |
+
+### color - 色块组件
+
+纯色矩形背景, 运行时自动生成1x1像素图片并拉伸到指定宽高, 支持透明度
+
+```yaml
+bg_block:
+  x: '10'
+  y: '10'
+  width: '180'
+  height: '30'
+  type: 'color'
+  color: '#3366FF'
+  opacity: 0.7
+```
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `color` | String | - | 色块颜色, 十六进制格式如 `#FF5500`, 必填 |
+| `opacity` | double | `1.0` | 透明度, 范围 `0.0`(完全透明)~`1.0`(完全不透明) |
+
+色块组件底层实现为带alpha通道的1x1 PNG图片, 通过VexImage渲染, 因此支持所有VexImage的特性(如动画)
 
 ---
 
@@ -435,6 +460,167 @@ my_button:
 
 ---
 
+## 动画系统 (Animation)
+
+组件支持Slide动画, 可以在打开UI时让组件从屏幕外滑入, 实现入场/出场效果. 目前仅 `image`、`button`、`color` 类型组件支持动画(底层依赖DynamicComponent)
+
+### render-time: animtime
+
+当HUD模式的UI设置 `render-time: animtime` 时, 所有组件动画播完后会自动关闭HUD, 无需手动指定显示时长
+
+```yaml
+no-pointer: true
+render-time: animtime  # 动画播完自动关闭
+```
+
+### 动画配置
+
+动画配置写在组件的 `animation` 字段下, 使用 `onOpen` 定义打开时的动画序列
+
+```yaml
+banner:
+  x: '100'
+  y: '50'
+  width: '200'
+  height: '40'
+  type: 'image'
+  assets: '[local]banner.png'
+  animation:
+    onOpen:
+      - type: slide
+        from-x: left
+        from-y: target
+        to-x: target
+        to-y: target
+        duration: 20
+        easing: ease-out
+```
+
+### onOpen 动画步骤
+
+`onOpen` 是一个列表, 每个元素为一个动画步骤, 按顺序执行. 支持多段串联
+
+```yaml
+animation:
+  onOpen:
+    - type: slide          # 第1段: 从左侧滑入
+      from-x: left
+      to-x: target
+      duration: 20
+      easing: linear
+    - type: wait            # 第2段: 原地停留3秒
+      duration: 60
+    - type: slide           # 第3段: 向右侧滑出
+      from-x: target
+      to-x: right
+      duration: 20
+      easing: ease-in
+```
+
+### 动画步骤字段
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `type` | String | `slide` | 步骤类型. `slide`=滑动, `wait`=原地停留(便捷写法) |
+| `from-x` | String | 上一步终点 | 起始X位置, 详见[特殊位置值](#特殊位置值) |
+| `from-y` | String | 上一步终点 | 起始Y位置 |
+| `to-x` | String | 组件配置位置 | 目标X位置 |
+| `to-y` | String | 组件配置位置 | 目标Y位置 |
+| `duration` | int | `20` | 动画持续时长(tick, 1秒=20tick) |
+| `easing` | String | `linear` | 缓动函数, 详见[缓动函数](#缓动函数-easing) |
+| `easing-args` | List | - | 缓动函数参数, 仅 `cubic-bezier` 时需要 |
+| `delay` | int | `0` | 延迟执行(tick) |
+
+### 特殊位置值
+
+`from-x`、`from-y`、`to-x`、`to-y` 除了写数字外, 还支持以下特殊值
+
+| 值 | 说明 |
+|------|------|
+| `target` | 组件配置文件中的x/y值(即组件的"家") |
+| `left` | 屏幕左侧外面, 等价于 `-组件宽度` |
+| `right` | 屏幕右侧外面, 等价于 `屏幕宽度+1` |
+| `top` | 屏幕上方外面, 等价于 `-组件高度` |
+| `bottom` | 屏幕下方外面, 等价于 `屏幕高度+1` |
+| 数字 | 直接指定像素坐标, 如 `300` |
+
+特殊位置值只在HUD模式(`no-pointer: true`)下有意义, 因为HUD模式以屏幕为参考系. GUI模式下坐标是相对GUI窗口的
+
+### 缓动函数 (Easing)
+
+| 值 | 效果 |
+|------|------|
+| `linear` | 匀速(默认) |
+| `ease-in` | 先慢后快(三次方) |
+| `ease-out` | 先快后慢(三次方) |
+| `ease-in-out` | 两头慢中间快(三次方) |
+| `cubic-bezier` | 自定义贝塞尔曲线, 需配合 `easing-args` |
+
+#### cubic-bezier 用法
+
+```yaml
+easing: cubic-bezier
+easing-args: [0.25, 0.1, 0.25, 1.0]  # [x1, y1, x2, y2]
+```
+
+四个参数分别对应贝塞尔曲线的两个控制点P1(x1,y1)和P2(x2,y2), P0固定为(0,0), P3固定为(1,1). 参数范围 x: 0~1, y: 可超出0~1
+
+推荐试试这些:
+- `[0.0, 0.0, 1.0, 1.0]` ≈ linear
+- `[0.42, 0.0, 1.0, 1.0]` ≈ ease-in
+- `[0.0, 0.0, 0.58, 1.0]` ≈ ease-out
+- `[0.42, 0.0, 0.58, 1.0]` ≈ ease-in-out
+
+### 典型动画示例
+
+**匀速1秒进入 → 停留3秒 → 匀速1秒出**
+
+```yaml
+no-pointer: true
+render-time: animtime
+
+groups:
+  main:
+    notice:
+      x: '100'
+      y: '50'
+      width: '200'
+      height: '30'
+      type: 'color'
+      color: '#FF5500'
+      opacity: 0.8
+      animation:
+        onOpen:
+          - type: slide
+            from-x: left
+            to-x: target
+            duration: 20
+            easing: linear
+          - type: wait
+            duration: 60
+          - type: slide
+            from-x: target
+            to-x: right
+            duration: 20
+            easing: linear
+```
+
+**从底部弹入带缓动**
+
+```yaml
+animation:
+  onOpen:
+    - type: slide
+      from-x: target
+      from-y: bottom
+      to-x: target
+      to-y: target
+      duration: 15
+      easing: ease-out
+```
+
+---
+
 ## 条件判断
 
 ### --if 条件
@@ -616,10 +802,75 @@ groups:
         onClick:
           - '-vis -g buttons -r admin_btn hidden'
 
+    title_bg:
+      x: '25'
+      y: '10'
+      width: '200'
+      height: '20'
+      type: 'color'
+      color: '#336699'
+      opacity: 0.5
+
 events:
   admin_panel_event:
     onClick:
       - '-console say %player_name% 打开了管理面板'
+```
+
+### HUD通知动画示例
+
+```yaml
+no-pointer: true
+render-time: animtime  # 动画播完自动关闭HUD
+
+groups:
+  main:
+    notice_bg:
+      x: '100'
+      y: '50'
+      width: '200'
+      height: '30'
+      type: 'color'
+      color: '#FF5500'
+      opacity: 0.8
+      animation:
+        onOpen:
+          - type: slide
+            from-x: left
+            to-x: target
+            duration: 20
+            easing: ease-out
+          - type: wait
+            duration: 60
+          - type: slide
+            from-x: target
+            to-x: right
+            duration: 20
+            easing: ease-in
+
+    notice_text:
+      x: '110'
+      y: '55'
+      width: '180'
+      height: '20'
+      type: 'text'
+      text:
+        - '§f§l欢迎来到服务器!'
+      scale: 1.0
+      animation:
+        onOpen:
+          - type: slide
+            from-x: left
+            to-x: target
+            duration: 20
+            easing: ease-out
+          - type: wait
+            duration: 60
+          - type: slide
+            from-x: target
+            to-x: right
+            duration: 20
+            easing: ease-in
 ```
 
 ---

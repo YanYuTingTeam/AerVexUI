@@ -3,6 +3,7 @@ package com.aermini.vexui.engine;
 import com.aermini.vexui.AerVexUI;
 import com.aermini.vexui.config.ComponentData;
 import com.aermini.vexui.config.UiConfig;
+import com.aermini.vexui.engine.ColorBlockCache;
 import lk.vexview.api.VexViewAPI;
 import lk.vexview.gui.OpenedVexGui;
 import lk.vexview.gui.components.*;
@@ -322,7 +323,21 @@ public class EventExecutor {
         String type = comp.getType() != null ? comp.getType().toLowerCase() : "image";
         String assets = comp.getAssets();
 
+        DebugLog.log("[BuildComp] comp=" + comp.getGroupId() + "." + comp.getReactId()
+            + " type=" + type + " x=" + comp.getX() + " y=" + comp.getY()
+            + " w=" + comp.getWidth() + " h=" + comp.getHeight());
+
         switch (type) {
+            case "color": {
+                String color = comp.getColor();
+                if (color == null) {
+                    DebugLog.warn("[BuildComp] color component has no color! comp=" + comp.getGroupId() + "." + comp.getReactId());
+                    return null;
+                }
+                String url = ColorBlockCache.getUrl(color, comp.getOpacity());
+                DebugLog.log("[BuildComp] color block: color=" + color + " opacity=" + comp.getOpacity() + " urlLen=" + url.length());
+                return new VexImage(url, comp.getX(), comp.getY(), comp.getWidth(), comp.getHeight());
+            }
             case "image": {
                 if (assets == null) return null;
                 assets = PlaceholderEngine.replace(assets, player);

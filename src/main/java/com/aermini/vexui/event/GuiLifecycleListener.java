@@ -31,7 +31,6 @@ public class GuiLifecycleListener implements Listener {
                 if (cmds != null && !cmds.isEmpty()) EventExecutor.execute(player, cmds, config);
             }
         }
-        guiManager.onGuiClose(player);
     }
 
     @EventHandler

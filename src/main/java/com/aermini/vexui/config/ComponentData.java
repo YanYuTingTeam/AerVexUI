@@ -1,5 +1,6 @@
 package com.aermini.vexui.config;
 
+import com.aermini.vexui.engine.AnimationData;
 import lk.vexview.gui.components.VexComponents;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -30,6 +31,9 @@ public class ComponentData {
     private boolean visible = true;
     private boolean foreverDeleted = false;
     private transient VexComponents builtComponent;
+    private String color;
+    private double opacity = 1.0;
+    private AnimationData animation;
 
     public String getGroupId() { return groupId; }
     public void setGroupId(String groupId) { this.groupId = groupId; }
@@ -99,4 +103,13 @@ public class ComponentData {
 
     public VexComponents getBuiltComponent() { return builtComponent; }
     public void setBuiltComponent(VexComponents builtComponent) { this.builtComponent = builtComponent; }
+
+    public String getColor() { return color; }
+    public void setColor(String color) { this.color = color; }
+
+    public double getOpacity() { return opacity; }
+    public void setOpacity(double opacity) { this.opacity = opacity; }
+
+    public AnimationData getAnimation() { return animation; }
+    public void setAnimation(AnimationData animation) { this.animation = animation; }
 }

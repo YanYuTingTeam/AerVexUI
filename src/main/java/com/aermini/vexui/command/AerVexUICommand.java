@@ -3,6 +3,7 @@ package com.aermini.vexui.command;
 import com.aermini.vexui.builder.GuiManager;
 import com.aermini.vexui.config.ComponentData;
 import com.aermini.vexui.config.UiConfig;
+import com.aermini.vexui.engine.DebugLog;
 import lk.vexview.api.VexViewAPI;
 import net.md_5.bungee.api.chat.ClickEvent;
 import net.md_5.bungee.api.chat.HoverEvent;
@@ -107,7 +108,7 @@ public class AerVexUICommand implements CommandExecutor, TabCompleter {
 
     private void handleReload(CommandSender sender) {
         guiManager.reloadConfigs();
-        sender.sendMessage("§7§l▎ §6§lAerVexUI §r§a● §7成功加载 §b§l" + guiManager.getAllConfigs().size() + " §r§7个UI");
+        sender.sendMessage("§7§l▎ §6§lAerVexUI §r§a● §7成功加载 §b§l" + guiManager.getAllConfigs().size() + " §r§7个UI" + (DebugLog.isEnabled() ? " §c[DEBUG ON]" : ""));
     }
 
     private void handleList(CommandSender sender, String[] args) {

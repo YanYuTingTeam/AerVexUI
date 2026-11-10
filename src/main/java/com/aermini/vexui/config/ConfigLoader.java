@@ -1,5 +1,7 @@
 package com.aermini.vexui.config;
 
+import com.aermini.vexui.engine.AnimationData;
+import com.aermini.vexui.engine.DebugLog;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.Plugin;
@@ -39,8 +41,17 @@ public class ConfigLoader {
         config.setFileName(file.getName().replace(".yml", ""));
 
         config.setNoPointer(yaml.getBoolean("no-pointer", false));
-        config.setRenderTime(yaml.getInt("render-time", Integer.MAX_VALUE));
+        Object rtObj = yaml.get("render-time");
+        if (rtObj instanceof String && "animtime".equalsIgnoreCase((String) rtObj)) {
+            config.setAnimTimeMode(true);
+            config.setRenderTime(Integer.MAX_VALUE);
+            DebugLog.log("[ConfigLoad] " + config.getFileName() + ": render-time=animtime -> animTimeMode=true renderTime=MAX");
+        } else {
+            config.setRenderTime(yaml.getInt("render-time", Integer.MAX_VALUE));
+            DebugLog.log("[ConfigLoad] " + config.getFileName() + ": render-time=" + config.getRenderTime());
+        }
         config.setOrigin(yaml.getString("origin", "left-top"));
+        DebugLog.log("[ConfigLoad] " + config.getFileName() + ": noPointer=" + config.isNoPointer() + " origin=" + config.getOrigin());
 
         ConfigurationSection windowSec = yaml.getConfigurationSection("window");
         if (windowSec != null) {
@@ -103,6 +114,8 @@ public class ConfigLoader {
         comp.setId(sec.getInt("id", 0));
         comp.setMaxString(sec.getInt("maxString", 50));
         comp.setName(sec.getString("name", null));
+        comp.setColor(sec.getString("color", null));
+        comp.setOpacity(sec.getDouble("opacity", 1.0));
 
         List<String> textList = sec.getStringList("text");
         if (textList == null || textList.isEmpty()) {
@@ -112,6 +125,12 @@ public class ConfigLoader {
             }
         }
         comp.setText(textList != null ? textList : new ArrayList<>());
+
+        ConfigurationSection animSec = sec.getConfigurationSection("animation");
+        if (animSec != null) {
+            comp.setAnimation(parseAnimation(animSec));
+            DebugLog.log("[ConfigLoad] comp=" + groupId + "." + reactId + ": animation parsed, steps=" + comp.getAnimation().getOnOpenSteps().size());
+        }
 
         ConfigurationSection eventSec = sec.getConfigurationSection("event");
         if (eventSec != null) {
@@ -132,7 +151,7 @@ public class ConfigLoader {
 
         Set<String> standardKeys = new HashSet<>(Arrays.asList(
             "x", "y", "width", "height", "type", "assets", "assets2",
-            "text", "scale", "id", "maxString", "name", "event"
+            "text", "scale", "id", "maxString", "name", "event", "color", "opacity", "animation"
         ));
         for (String key : sec.getKeys(false)) {
             if (!standardKeys.contains(key)) {
@@ -140,5 +159,59 @@ public class ConfigLoader {
             }
         }
         return comp;
+    }
+
+    private static AnimationData parseAnimation(ConfigurationSection animSec) {
+        AnimationData animData = new AnimationData();
+        List<Map<?, ?>> stepMaps = animSec.getMapList("onOpen");
+        if (stepMaps != null && !stepMaps.isEmpty()) {
+            List<AnimationData.AnimStep> steps = new ArrayList<>();
+            int stepIdx = 0;
+            for (Map<?, ?> map : stepMaps) {
+                AnimationData.AnimStep step = new AnimationData.AnimStep();
+                step.setType(getStringFromMap(map, "type", "slide"));
+                step.setFromX(getStringFromMap(map, "from-x", null));
+                step.setFromY(getStringFromMap(map, "from-y", null));
+                step.setToX(getStringFromMap(map, "to-x", null));
+                step.setToY(getStringFromMap(map, "to-y", null));
+                step.setDuration(getIntFromMap(map, "duration", 20));
+                step.setEasing(getStringFromMap(map, "easing", "linear"));
+                step.setDelay(getIntFromMap(map, "delay", 0));
+                DebugLog.log("[ConfigLoad] animStep[" + stepIdx + "]: type=" + step.getType()
+                    + " fromX=" + step.getFromX() + " fromY=" + step.getFromY()
+                    + " toX=" + step.getToX() + " toY=" + step.getToY()
+                    + " dur=" + step.getDuration() + " easing=" + step.getEasing() + " delay=" + step.getDelay());
+                stepIdx++;
+                Object argsObj = map.get("easing-args");
+                if (argsObj instanceof List) {
+                    List<?> argsList = (List<?>) argsObj;
+                    double[] args = new double[argsList.size()];
+                    for (int i = 0; i < argsList.size(); i++) {
+                        Object item = argsList.get(i);
+                        if (item instanceof Number) {
+                            args[i] = ((Number) item).doubleValue();
+                        }
+                    }
+                    step.setEasingArgs(args);
+                }
+                steps.add(step);
+            }
+            animData.setOnOpenSteps(steps);
+        }
+        return animData;
+    }
+
+    private static String getStringFromMap(Map<?, ?> map, String key, String def) {
+        Object val = map.get(key);
+        return val != null ? val.toString() : def;
+    }
+
+    private static int getIntFromMap(Map<?, ?> map, String key, int def) {
+        Object val = map.get(key);
+        if (val instanceof Number) return ((Number) val).intValue();
+        if (val != null) {
+            try { return Integer.parseInt(val.toString()); } catch (NumberFormatException e) { return def; }
+        }
+        return def;
     }
 }

@@ -3,6 +3,8 @@ package com.aermini.vexui;
 import com.aermini.vexui.builder.GuiManager;
 import com.aermini.vexui.command.AerVexUICommand;
 import com.aermini.vexui.config.ConfigLoader;
+import com.aermini.vexui.engine.AnimationManager;
+import com.aermini.vexui.engine.DebugLog;
 import com.aermini.vexui.engine.EventExecutor;
 import com.aermini.vexui.engine.ExprEngine;
 import com.aermini.vexui.engine.EventParser;
@@ -19,6 +21,8 @@ public class AerVexUI extends JavaPlugin {
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        DebugLog.init(this);
+        DebugLog.log("Debug mode ON");
         if (Bukkit.getPluginManager().getPlugin("VexView") == null) {
             getLogger().severe("你还未装载 VexView. 这是一个必要的前置!");
             Bukkit.getPluginManager().disablePlugin(this);
@@ -32,6 +36,7 @@ public class AerVexUI extends JavaPlugin {
         ExprEngine.init(this);
         EventParser.init(this);
         EventExecutor.setPlugin(this);
+        AnimationManager.init(this);
         guiManager = new GuiManager(this);
         guiManager.reloadConfigs();
         AerVexUICommand cmdHandler = new AerVexUICommand(guiManager);
@@ -55,7 +60,11 @@ public class AerVexUI extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        guiManager.closeAllSmallWindows();
+        AnimationManager.stopAll();
+        AnimationManager.shutdown();
+        if (guiManager != null) {
+            guiManager.closeAllSmallWindows();
+        }
         getLogger().info("AerVexUI 已禁用");
     }
 
