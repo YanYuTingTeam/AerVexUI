@@ -1,8 +1,6 @@
 package com.aermini.vexui.event;
 
 import com.aermini.vexui.builder.GuiManager;
-import com.aermini.vexui.config.ComponentData;
-import com.aermini.vexui.config.UiConfig;
 import com.aermini.vexui.engine.EventExecutor;
 import lk.vexview.event.PlayerClientWindowSizeEvent;
 import lk.vexview.event.gui.VexGuiCloseEvent;
@@ -13,8 +11,6 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.Plugin;
-
-import java.util.List;
 
 public class GuiLifecycleListener implements Listener {
     private final Plugin plugin;
@@ -28,22 +24,13 @@ public class GuiLifecycleListener implements Listener {
     @EventHandler
     public void onGuiOpen(VexGuiOpenEvent event) {
         Player player = event.getPlayer();
-        dispatch(player, guiManager.onGuiOpen(player, event.getGui()), "onOpen");
+        EventExecutor.executeLifecycle(player, guiManager.onGuiOpen(player, event.getGui()), "onOpen");
     }
 
     @EventHandler
     public void onGuiClose(VexGuiCloseEvent event) {
         Player player = event.getPlayer();
-        dispatch(player, guiManager.onGuiClose(player, event.getGui()), "onClose");
-    }
-
-    private void dispatch(Player player, UiConfig config, String type) {
-        if (config == null) return;
-        for (ComponentData comp : config.components()) {
-            if (comp.isForeverDeleted()) continue;
-            List<String> cmds = comp.getEvent().get(type);
-            if (cmds != null) EventExecutor.execute(player, EventExecutor.resolveEventCommands(cmds, config), config);
-        }
+        EventExecutor.executeLifecycle(player, guiManager.onGuiClose(player, event.getGui()), "onClose");
     }
 
     @EventHandler

@@ -56,6 +56,12 @@ public class EventParser {
             entry.setType("--exitif");
             return entry;
         }
+        String[] command = line.split("\\s+", 2);
+        if (command[0].equals("-open") || command[0].equals("-close")) {
+            entry.setType(command[0]);
+            if (command.length == 2) parseFlagArgs(command[1], entry);
+            return entry;
+        }
         if (line.startsWith("-set ")) {
             entry.setType("-set");
             parseFlagArgs(line.substring(5), entry);

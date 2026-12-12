@@ -5,6 +5,7 @@ import com.aermini.vexui.config.ComponentData;
 import com.aermini.vexui.config.ConfigLoader;
 import com.aermini.vexui.config.UiConfig;
 import com.aermini.vexui.engine.DebugLog;
+import com.aermini.vexui.engine.EventExecutor;
 import com.aermini.vexui.engine.ImageSizes;
 import com.aermini.vexui.engine.Layout;
 import lk.vexview.api.VexViewAPI;
@@ -131,10 +132,42 @@ public class GuiManager {
         logger.warning("[Layout] " + ui + " -> " + ex.getMessage());
     }
 
+    public void openFromEvent(Player player, String uiName) {
+        UiSession previous = sessions.get(player.getUniqueId());
+        if (!openGui(player, uiName)) return;
+        // Opening a HUD does not replace the old GUI on the client. Only dismiss our own window.
+        UiConfig next = getPlayerOpenGui(player);
+        if (next != null && next.isNoPointer() && previous != null && previous.gui != null && previous.currentGui() != null) {
+            player.closeInventory();
+        }
+    }
+
+    /** Only the named session owned by this player may be closed. */
+    public void closeGui(Player player, String uiName) {
+        UiSession session = sessions.get(player.getUniqueId());
+        if (session == null || !session.config.getFileName().equals(uiName)) return;
+        if (session.gui == null) {
+            closeSmallWindow(player);
+            return;
+        }
+        if (session.currentGui() == null) {
+            // VexView opens asynchronously. Never close a different inventory while waiting for our GUI.
+            if (!session.opened) session.closeOnOpen = true;
+            return;
+        }
+        player.closeInventory();
+        // Either the native callback or this call consumes the session, never both.
+        EventExecutor.executeLifecycle(player, onGuiClose(player, session.gui), "onClose");
+    }
+
     public UiConfig onGuiOpen(Player player, VexGui gui) {
         UiSession session = sessions.get(player.getUniqueId());
         if (session == null || gui == null || session.gui != gui || session.opened) return null;
         session.opened = true;
+        if (session.closeOnOpen) {
+            closeGui(player, session.config.getFileName());
+            return null;
+        }
         return session.config;
     }
 

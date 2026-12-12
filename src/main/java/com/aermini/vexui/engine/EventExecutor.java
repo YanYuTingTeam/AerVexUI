@@ -16,7 +16,23 @@ public class EventExecutor {
         plugin = p;
         manager = guiManager;
     }
+
+    public static void executeLifecycle(Player player, UiConfig config, String event) {
+        if (config == null) return;
+        boolean opening = event.equals("onOpen");
+        for (ComponentData comp : config.components()) {
+            if (opening && manager.getPlayerOpenGui(player) != config) break;
+            if (comp.isForeverDeleted()) continue;
+            List<String> commands = comp.getEvent().get(event);
+            if (commands != null) execute(player, resolveEventCommands(commands, config), config, opening);
+        }
+    }
+
     public static void execute(Player player, List<String> commands, UiConfig config) {
+        execute(player, commands, config, false);
+    }
+
+    private static void execute(Player player, List<String> commands, UiConfig config, boolean opening) {
         if (commands == null || commands.isEmpty()) return;
 
         List<EventParser.CommandEntry> entries;
@@ -63,15 +79,28 @@ public class EventExecutor {
                 }
             }
             if (!shouldExec) continue;
-            executeCommand(player, entry, config);
+            executeCommand(player, entry, config, opening);
         }
     }
 
-    private static void executeCommand(Player player, EventParser.CommandEntry entry, UiConfig config) {
+    private static void executeCommand(Player player, EventParser.CommandEntry entry, UiConfig config, boolean opening) {
         String type = entry.getType();
         List<String> parts = entry.getParts();
         try {
             switch (type) {
+                case "-open":
+                case "-close": {
+                    String id = String.join(" ", parts).trim();
+                    if (id.contains("%")) id = PlaceholderEngine.replace(id, player).trim();
+                    if (id.isEmpty()) id = config.getFileName();
+                    if (type.equals("-close")) {
+                        manager.closeGui(player, id);
+                    } else if (!opening || !id.equals(config.getFileName())) {
+                        // Opening the same UI from its own onOpen would repeat on every client acknowledgement.
+                        manager.openFromEvent(player, id);
+                    }
+                    break;
+                }
                 case "-set":
                 case "-create":
                 case "-delete":

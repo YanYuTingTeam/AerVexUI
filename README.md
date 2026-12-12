@@ -395,6 +395,7 @@ groups:
 | `onClick` | 鼠标点击组件               | button             |
 | `onType` | 任意非移动键按下             | 所有(通过 GUI 内组件监听)   |
 | `onType_<key>` | 指定按键按下               | 所有                 |
+| `onOpen` | 普通 GUI 首次打开时 | 所有 |
 | `onClose` | GUI 关闭时              | 所有                 |
 | `onOver` | 鼠标悬停(仅 HoverText 显示) | 所有(通过 VexHoverText) |
 
@@ -444,6 +445,27 @@ my_button:
 ## 命令列表
 
 事件中可使用的命令按顺序由上到下执行
+
+### -open 和 -close 打开、关闭界面
+
+两条命令只操作触发事件的玩家。UI ID 使用 `ui` 目录下不带 `.yml` 的文件名，例如 `shop.yml` 对应 `shop`。省略 ID 时使用触发该事件的 UI ID。
+
+| 命令 | 效果 |
+|------|------|
+| `-open shop` | 打开 `shop`。目标不存在或布局无效时保留原界面 |
+| `-open` | 重新打开当前 UI，从配置重新构建组件并播放入场动画 |
+| `-close shop` | 仅当玩家当前打开的 UI 是 `shop` 时关闭 |
+| `-close` | 关闭当前 UI，HUD 会同时移除该界面的所有组件 |
+
+```yaml
+event:
+  onClick:
+    - '-open shop'
+  onType_escape:
+    - '-close'
+```
+
+`-open` 可以在普通 GUI 和 HUD 之间切换。普通 GUI 的 `onClose` 可以使用 `-open` 重新打开刚关闭的界面。为避免反复打开，在 `onOpen` 中直接打开自身会被忽略。
 
 ### -set 设置组件属性
 

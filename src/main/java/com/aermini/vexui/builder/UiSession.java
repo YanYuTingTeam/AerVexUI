@@ -22,6 +22,7 @@ final class UiSession {
     Layout layout;
     VexGui gui;
     boolean opened;
+    boolean closeOnOpen;
     private long elapsed;
     private long lastAnimation = -1;
 
