@@ -1,98 +1,116 @@
 package com.aermini.vexui.engine;
 
-import com.aermini.vexui.config.UiConfig;
-import lk.vexview.api.VexViewAPI;
-import org.bukkit.entity.Player;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.function.DoubleSupplier;
+import java.util.function.ToDoubleFunction;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
-public class UnitResolver {
-    public static final String[] ORIGIN_OPTIONS = {"left-top", "left-bottom", "right-top", "right-bottom", "center-center", "left-center", "right-center", "center-top", "center-bottom"};
+/** Arithmetic for a single field. A percent uses this field's axis, even in a mixed expression. */
+public final class UnitResolver {
+    public static final String[] ORIGIN_OPTIONS = {"left-top", "left-bottom", "right-top", "right-bottom",
+            "center-center", "left-center", "right-center", "center-top", "center-bottom"};
+    private static final Pattern REFERENCE = Pattern.compile("(?:[\\p{L}_][\\p{L}\\p{N}_-]*|[0-9]+)\\.[\\p{L}\\p{N}_-]+\\.[a-zA-Z]+");
+    private static final Pattern NUMBER = Pattern.compile("(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?");
+    private final int screenW, screenH;
+    private final DoubleSupplier parent;
+    private final ToDoubleFunction<String> references;
+    private final String expression;
+    private int pos;
 
-    public static int toPixels(String expr, UiConfig config, int containerW, int containerH) {
-        if (expr == null || expr.trim().isEmpty()) return 0;
-        expr = expr.trim();
-        String unit = "px";
-        String numPart = expr;
-        if (expr.endsWith("vw")) { unit = "vw"; numPart = expr.substring(0, expr.length() - 2); }
-        else if (expr.endsWith("vh")) { unit = "vh"; numPart = expr.substring(0, expr.length() - 2); }
-        else if (expr.endsWith("%")) { unit = "%"; numPart = expr.substring(0, expr.length() - 1); }
-        else if (expr.endsWith("px")) { unit = "px"; numPart = expr.substring(0, expr.length() - 2); }
-        int raw = ExprEngine.evaluate(numPart, config);
-        return convertUnit(raw, unit, containerW, containerH);
+    public UnitResolver(int screenW, int screenH, DoubleSupplier parent,
+                        ToDoubleFunction<String> references, String expression) {
+        this.screenW = screenW;
+        this.screenH = screenH;
+        this.parent = parent;
+        this.references = references;
+        this.expression = expression == null ? "" : expression.trim();
     }
 
-    private static int convertUnit(int value, String unit, int containerW, int containerH) {
-        switch (unit) {
-            case "px": return value;
-            case "%": return Math.round(value * containerW / 100f);
-            case "vw": return Math.round(value * containerW / 100f);
-            case "vh": return Math.round(value * containerH / 100f);
-            default: return value;
+    public double evaluate() {
+        double value = sum(0);
+        if (pos != expression.length() || !Double.isFinite(value)) throw invalid();
+        return value;
+    }
+
+    private double sum(int depth) {
+        double value = product(depth);
+        while (true) {
+            if (take("+")) value += product(depth);
+            else if (take("-")) value -= product(depth);
+            else return value;
         }
     }
 
-    public static int resolveX(int x, int compW, String origin, int containerW) {
-        if (origin == null) return x;
-        switch (origin) {
-            case "right-top":
-            case "right-bottom":
-            case "right-center":
-                return containerW - compW - x;
-            case "center-center":
-            case "center-top":
-            case "center-bottom":
-                return (containerW - compW) / 2 + x;
-            default:
-                return x;
+    private double product(int depth) {
+        double value = factor(depth);
+        while (true) {
+            if (take("*")) value *= factor(depth);
+            else if (take("/")) {
+                double divisor = factor(depth);
+                if (divisor == 0) throw new IllegalArgumentException("除数为零 " + expression);
+                value /= divisor;
+            } else return value;
         }
     }
 
-    public static int resolveY(int y, int compH, String origin, int containerH) {
-        if (origin == null) return y;
-        switch (origin) {
-            case "left-bottom":
-            case "right-bottom":
-            case "center-bottom":
-                return containerH - compH - y;
-            case "left-center":
-            case "right-center":
-            case "center-center":
-                return (containerH - compH) / 2 + y;
-            default:
-                return y;
+    private double factor(int depth) {
+        if (depth > 64) throw invalid();
+        if (take("-")) return -factor(depth + 1);
+        if (take("+")) return factor(depth + 1);
+        double value;
+        if (take("(")) {
+            value = sum(depth + 1);
+            if (!take(")")) throw invalid();
+        } else {
+            Matcher ref = REFERENCE.matcher(expression).region(pos, expression.length());
+            if (ref.lookingAt()) {
+                value = references.applyAsDouble(ref.group());
+                pos = ref.end();
+            } else {
+                Matcher number = NUMBER.matcher(expression).region(pos, expression.length());
+                if (!number.lookingAt()) throw invalid();
+                value = Double.parseDouble(number.group());
+                pos = number.end();
+            }
         }
+        if (take("%")) return value * parent.getAsDouble() / 100.0;
+        if (take("vw")) return value * screenW / 100.0;
+        if (take("vh")) return value * screenH / 100.0;
+        take("px");
+        return value;
     }
 
-    public static void resolveWindowPosition(UiConfig config, Player player) {
-        String origin = config.getOrigin();
-        if (origin == null || origin.equals("left-top")) return;
-        int screenW = VexViewAPI.getPlayerClientWindowWidth(player);
-        int screenH = VexViewAPI.getPlayerClientWindowHeight(player);
-        java.util.Map<String, Object> win = config.getWindow();
-        int x = getInt(win, "x", -1);
-        int y = getInt(win, "y", -1);
-        int w = getInt(win, "width", 200);
-        int h = getInt(win, "height", 150);
-        int newX = resolveX(x, w, origin, screenW);
-        int newY = resolveY(y, h, origin, screenH);
-        win.put("x", newX);
-        win.put("y", newY);
+    private boolean take(String token) {
+        while (pos < expression.length() && Character.isWhitespace(expression.charAt(pos))) pos++;
+        if (!expression.startsWith(token, pos)) return false;
+        pos += token.length();
+        return true;
     }
 
-    public static void resolveUnits(UiConfig config, Player player) {
-        int screenW = VexViewAPI.getPlayerClientWindowWidth(player);
-        int screenH = VexViewAPI.getPlayerClientWindowHeight(player);
-        String origin = config.getOrigin();
-        java.util.Map<String, Object> win = config.getWindow();
-        win.put("x", toPixels(String.valueOf(win.getOrDefault("x", "0")), config, screenW, screenH));
-        win.put("y", toPixels(String.valueOf(win.getOrDefault("y", "0")), config, screenW, screenH));
-        win.put("width", toPixels(String.valueOf(win.getOrDefault("width", "200")), config, screenW, screenH));
-        win.put("height", toPixels(String.valueOf(win.getOrDefault("height", "150")), config, screenW, screenH));
-        resolveWindowPosition(config, player);
+    private IllegalArgumentException invalid() {
+        return new IllegalArgumentException("无效的布局表达式或单位 '" + expression + "' (位置 " + pos + ")");
     }
 
-    private static int getInt(java.util.Map<String, Object> map, String key, int def) {
-        Object val = map.get(key);
-        if (val instanceof Number) return ((Number) val).intValue();
-        try { return Integer.parseInt(val.toString()); } catch (Exception e) { return def; }
+    public static String origin(String value) {
+        String name = value.trim().toLowerCase(Locale.ROOT);
+        if (!Arrays.asList(ORIGIN_OPTIONS).contains(name)) throw new IllegalArgumentException("无效的 origin " + value);
+        return name;
+    }
+
+    public static int pixels(double value) {
+        long rounded = Math.round(value);
+        if (!Double.isFinite(value) || rounded > Integer.MAX_VALUE || rounded < Integer.MIN_VALUE)
+            throw new IllegalArgumentException("坐标或尺寸超出范围 " + value);
+        return (int) rounded;
+    }
+
+    public static int position(double offset, int size, String origin, int parent, boolean horizontal) {
+        if (horizontal ? origin.startsWith("right-") : origin.endsWith("-bottom"))
+            return pixels((double) parent - size - offset);
+        if (horizontal ? origin.startsWith("center-") : origin.endsWith("-center"))
+            return pixels((parent - size) / 2.0 + offset);
+        return pixels(offset);
     }
 }

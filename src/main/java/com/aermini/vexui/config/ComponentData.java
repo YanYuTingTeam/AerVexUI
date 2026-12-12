@@ -10,6 +10,7 @@ import java.util.Map;
 public class ComponentData {
     private String groupId;
     private String reactId;
+    private String origin;
     private String xExpr;
     private String yExpr;
     private String widthExpr;
@@ -34,6 +35,38 @@ public class ComponentData {
     private String color;
     private double opacity = 1.0;
     private AnimationData animation;
+
+    public String key() { return groupId + "." + reactId; }
+    public String getOrigin() { return origin; }
+    public void setOrigin(String origin) { this.origin = origin; }
+
+    /** Copy declarations only. Coordinates and VexView objects belong to one rendering. */
+    public ComponentData copy() {
+        ComponentData c = new ComponentData();
+        c.groupId = groupId;
+        c.reactId = reactId;
+        c.origin = origin;
+        c.xExpr = xExpr;
+        c.yExpr = yExpr;
+        c.widthExpr = widthExpr;
+        c.heightExpr = heightExpr;
+        c.type = type;
+        c.assets = assets;
+        c.assets2 = assets2;
+        c.text = new ArrayList<>(text);
+        c.scale = scale;
+        c.id = id;
+        c.maxString = maxString;
+        c.name = name;
+        event.forEach((key, commands) -> c.event.put(key, new ArrayList<>(commands)));
+        c.extraProps.putAll(extraProps);
+        c.color = color;
+        c.opacity = opacity;
+        c.animation = animation == null ? null : animation.copy();
+        c.visible = visible;
+        c.foreverDeleted = foreverDeleted;
+        return c;
+    }
 
     public String getGroupId() { return groupId; }
     public void setGroupId(String groupId) { this.groupId = groupId; }

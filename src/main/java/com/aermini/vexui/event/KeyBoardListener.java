@@ -9,7 +9,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import java.util.List;
-import java.util.Map;
 
 public class KeyBoardListener implements Listener {
     private final GuiManager guiManager;
@@ -27,18 +26,12 @@ public class KeyBoardListener implements Listener {
         String keyName = mapKeyIdToName(keyId);
         if (keyName == null) return;
 
-        for (Map.Entry<String, Map<String, ComponentData>> groupEntry : config.getGroups().entrySet()) {
-            for (Map.Entry<String, ComponentData> compEntry : groupEntry.getValue().entrySet()) {
-                ComponentData comp = compEntry.getValue();
-                List<String> cmds = comp.getEvent().get("onType_" + keyName);
-                if (cmds != null && !cmds.isEmpty()) {
-                    EventExecutor.execute(player, cmds, config);
-                }
-                List<String> onTypeCmds = comp.getEvent().get("onType");
-                if (onTypeCmds != null && !onTypeCmds.isEmpty()) {
-                    EventExecutor.execute(player, onTypeCmds, config);
-                }
-            }
+        for (ComponentData comp : config.components()) {
+            if (comp.isForeverDeleted()) continue;
+            List<String> cmds = comp.getEvent().get("onType_" + keyName);
+            if (cmds != null) EventExecutor.execute(player, EventExecutor.resolveEventCommands(cmds, config), config);
+            List<String> onTypeCmds = comp.getEvent().get("onType");
+            if (onTypeCmds != null) EventExecutor.execute(player, EventExecutor.resolveEventCommands(onTypeCmds, config), config);
         }
     }
 

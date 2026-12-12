@@ -1,27 +1,31 @@
 package com.aermini.vexui.engine;
 
 import com.aermini.vexui.AerVexUI;
+import com.aermini.vexui.builder.GuiManager;
 import com.aermini.vexui.config.ComponentData;
 import com.aermini.vexui.config.UiConfig;
-import com.aermini.vexui.engine.ColorBlockCache;
-import lk.vexview.api.VexViewAPI;
-import lk.vexview.gui.OpenedVexGui;
-import lk.vexview.gui.components.*;
-import lk.vexview.gui.components.DynamicComponent;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import java.util.*;
+import java.util.logging.Logger;
 
 public class EventExecutor {
     private static AerVexUI plugin;
-    public EventExecutor() {}
-    public static void setPlugin(AerVexUI p) {
+    private static GuiManager manager;
+    public static void init(AerVexUI p, GuiManager guiManager) {
         plugin = p;
+        manager = guiManager;
     }
     public static void execute(Player player, List<String> commands, UiConfig config) {
         if (commands == null || commands.isEmpty()) return;
 
-        List<EventParser.CommandEntry> entries = EventParser.parse(commands);
+        List<EventParser.CommandEntry> entries;
+        try {
+            entries = EventParser.parse(commands);
+        } catch (IllegalArgumentException ex) {
+            warn(config, ex);
+            return;
+        }
         Deque<IfContext> ifStack = new ArrayDeque<>();
 
         for (EventParser.CommandEntry entry : entries) {
@@ -69,19 +73,11 @@ public class EventExecutor {
         try {
             switch (type) {
                 case "-set":
-                    executeSet(player, parts, config);
-                    break;
                 case "-create":
-                    executeCreate(player, parts, config);
-                    break;
                 case "-delete":
-                    executeDelete(player, parts, config);
-                    break;
                 case "-refresh":
-                    executeRefresh(player, parts, config);
-                    break;
                 case "-vis":
-                    executeVis(player, parts, config);
+                    componentCommand(player, type, parts, config);
                     break;
                 case "-console":
                     executeConsole(player, parts);
@@ -94,172 +90,76 @@ public class EventExecutor {
                     break;
             }
         } catch (Exception e) {
-            plugin.getLogger().warning("Error executing command: " + entry.getRawLine());
-            e.printStackTrace();
+            warn(config, e);
         }
     }
 
-    private static void executeSet(Player player, List<String> parts, UiConfig config) {
-        String groupId = EventParser.getFlag(parts, "-g");
-        String reactId = EventParser.getFlag(parts, "-r");
-        if (groupId == null || reactId == null) return;
+    private static void warn(UiConfig config, Exception failure) {
+        Logger logger = plugin == null ? Logger.getLogger("AerVexUI") : plugin.getLogger();
+        logger.warning("[Event] " + config.getFileName() + " -> " + failure.getMessage());
+    }
 
-        ComponentData comp = config.findComponent(groupId, reactId);
-        if (comp == null) return;
-
+    private static void componentCommand(Player player, String command, List<String> parts, UiConfig config) {
+        String group = EventParser.getFlag(parts, "-g");
+        String id = EventParser.getFlag(parts, "-r");
+        if (group == null || id == null) return;
         Map<String, String> flags = EventParser.extractFlags(parts);
-        VexComponents vc = comp.getBuiltComponent();
-
-        for (Map.Entry<String, String> f : flags.entrySet()) {
-            String key = f.getKey();
-            String val = PlaceholderEngine.replace(f.getValue(), player);
-            if (vc instanceof VexImage && key.equals("--url")) {
-                ((VexImage) vc).setUrl(val);
-                comp.setAssets(val);
-            } else if (vc instanceof VexImage && key.equals("--width")) {
-                ((VexImage) vc).setXs(parseInt(val));
-                comp.setWidth(parseInt(val));
-            } else if (vc instanceof VexImage && key.equals("--height")) {
-                ((VexImage) vc).setYs(parseInt(val));
-                comp.setHeight(parseInt(val));
-            } else if (vc instanceof VexButton && key.equals("--url")) {
-                ((VexButton) vc).setUrl(val);
-                comp.setAssets(val);
-            } else if (vc instanceof VexButton && key.equals("--url2")) {
-                ((VexButton) vc).setUrl2(val);
-                comp.setAssets2(val);
-            } else if (vc instanceof VexButton && key.equals("--name")) {
-                ((VexButton) vc).setName(val);
-            } else if (key.equals("--x")) {
-                if (vc instanceof VexImage) ((VexImage) vc).setX(parseInt(val));
-                else if (vc instanceof VexButton) ((VexButton) vc).setX(parseInt(val));
-                comp.setX(parseInt(val));
-            } else if (key.equals("--y")) {
-                if (vc instanceof VexImage) ((VexImage) vc).setY(parseInt(val));
-                else if (vc instanceof VexButton) ((VexButton) vc).setY(parseInt(val));
-                comp.setY(parseInt(val));
-            }
-        }
-    }
-
-    private static void executeCreate(Player player, List<String> parts, UiConfig config) {
-        String groupId = EventParser.getFlag(parts, "-g");
-        String reactId = EventParser.getFlag(parts, "-r");
-        if (groupId == null || reactId == null) return;
-
-        ComponentData existing = config.findComponent(groupId, reactId);
-        if (existing != null && existing.getBuiltComponent() != null) {
-            executeDelete(player, Arrays.asList("-g", groupId, "-r", reactId, "forever"), config);
-        }
-
-        Map<String, String> flags = EventParser.extractFlags(parts);
-        ComponentData comp = new ComponentData();
-        comp.setGroupId(groupId);
-        comp.setReactId(reactId);
-        comp.setType(flags.getOrDefault("--type", "image"));
-        comp.setAssets(flags.get("--assets"));
-        comp.setAssets2(flags.get("--assets2"));
-        comp.setName(flags.get("--name"));
-        comp.setXExpr(flags.getOrDefault("--x", "0"));
-        comp.setYExpr(flags.getOrDefault("--y", "0"));
-        comp.setWidthExpr(flags.getOrDefault("--width", "50"));
-        comp.setHeightExpr(flags.getOrDefault("--height", "50"));
-        comp.setX(ExprEngine.evaluate(comp.getXExpr(), config));
-        comp.setY(ExprEngine.evaluate(comp.getYExpr(), config));
-        comp.setWidth(ExprEngine.evaluate(comp.getWidthExpr(), config));
-        comp.setHeight(ExprEngine.evaluate(comp.getHeightExpr(), config));
-
-        String textVal = flags.get("--text");
-        if (textVal != null) {
-            comp.setText(Collections.singletonList(textVal));
-        }
-        String eventRef = flags.get("--event");
-        if (eventRef != null) {
-            resolveEventRef(eventRef, comp, config);
-        }
-
-        VexComponents vc = buildComponent(comp, player, config);
-        if (vc == null) return;
-        comp.setBuiltComponent(vc);
-        comp.setVisible(true);
-        config.getGroups().computeIfAbsent(groupId, k -> new LinkedHashMap<>()).put(reactId, comp);
-        OpenedVexGui opened = VexViewAPI.getPlayerCurrentGui(player);
-        if (opened != null) {
-            addToOpenedGui(opened, vc);
-        }
-    }
-
-    private static void executeDelete(Player player, List<String> parts, UiConfig config) {
-        String groupId = EventParser.getFlag(parts, "-g");
-        String reactId = EventParser.getFlag(parts, "-r");
-        if (groupId == null || reactId == null) return;
-
-        ComponentData comp = config.findComponent(groupId, reactId);
-        if (comp == null || comp.getBuiltComponent() == null) return;
-
-        boolean forever = parts.contains("forever");
-
-        OpenedVexGui opened = VexViewAPI.getPlayerCurrentGui(player);
-        if (opened != null) {
-            removeFromOpenedGui(opened, comp.getBuiltComponent());
-        }
-
-        comp.setVisible(false);
-        if (forever) {
-            comp.setForeverDeleted(true);
-        }
-    }
-
-    private static void executeRefresh(Player player, List<String> parts, UiConfig config) {
-        String groupId = EventParser.getFlag(parts, "-g");
-        String reactId = EventParser.getFlag(parts, "-r");
-        if (groupId == null || reactId == null) return;
-
-        ComponentData comp = config.findComponent(groupId, reactId);
-        if (comp == null || !comp.isVisible()) return;
-
-        OpenedVexGui opened = VexViewAPI.getPlayerCurrentGui(player);
-        if (opened != null) {
-            if (comp.getBuiltComponent() != null) {
-                removeFromOpenedGui(opened, comp.getBuiltComponent());
-            }
-            VexComponents vc = buildComponent(comp, player, config);
-            if (vc != null) {
-                comp.setBuiltComponent(vc);
-                addToOpenedGui(opened, vc);
-            }
-        }
-    }
-
-    private static void executeVis(Player player, List<String> parts, UiConfig config) {
-        String groupId = EventParser.getFlag(parts, "-g");
-        String reactId = EventParser.getFlag(parts, "-r");
-        if (groupId == null || reactId == null) return;
-
-        ComponentData comp = config.findComponent(groupId, reactId);
-        if (comp == null) return;
-
-        String visStr = parts.isEmpty() ? "true" : parts.get(parts.size() - 1);
-        boolean show = visStr.equalsIgnoreCase("true") || visStr.equalsIgnoreCase("show");
-
-        if (show == comp.isVisible()) return;
-
-        OpenedVexGui opened = VexViewAPI.getPlayerCurrentGui(player);
-        if (opened == null) return;
-
-        if (show) {
-            VexComponents vc = buildComponent(comp, player, config);
-            if (vc != null) {
-                comp.setBuiltComponent(vc);
-                comp.setVisible(true);
-                addToOpenedGui(opened, vc);
+        ComponentData current = config.findComponent(group, id);
+        ComponentData c;
+        if (command.equals("-create")) {
+            c = new ComponentData();
+            c.setGroupId(group);
+            c.setReactId(id);
+            c.setType(flags.getOrDefault("--type", "image"));
+            if (config.isNoPointer() && "input".equalsIgnoreCase(c.getType()))
+                throw new IllegalArgumentException("HUD 不支持输入框");
+            c.setXExpr("0");
+            c.setYExpr("0");
+            if (!"text".equalsIgnoreCase(c.getType())) {
+                c.setWidthExpr("50");
+                c.setHeightExpr("50");
             }
         } else {
-            if (comp.getBuiltComponent() != null) {
-                removeFromOpenedGui(opened, comp.getBuiltComponent());
-            }
-            comp.setVisible(false);
+            if (current == null || current.isForeverDeleted()) return;
+            c = current.copy();
         }
+        switch (command) {
+            case "-delete":
+                c.setVisible(false);
+                c.setForeverDeleted(parts.contains("forever"));
+                break;
+            case "-vis":
+                String value = parts.get(parts.size() - 1);
+                c.setVisible("true".equalsIgnoreCase(value) || "show".equalsIgnoreCase(value));
+                break;
+            case "-set":
+            case "-create":
+                for (Map.Entry<String, String> flag : flags.entrySet()) {
+                    String raw = flag.getValue();
+                    switch (flag.getKey()) {
+                        case "--x": c.setXExpr(PlaceholderEngine.replace(raw, player)); break;
+                        case "--y": c.setYExpr(PlaceholderEngine.replace(raw, player)); break;
+                        case "--width": c.setWidthExpr(PlaceholderEngine.replace(raw, player)); break;
+                        case "--height": c.setHeightExpr(PlaceholderEngine.replace(raw, player)); break;
+                        case "--origin": c.setOrigin(raw); break;
+                        case "--url": case "--assets": c.setAssets(raw); break;
+                        case "--url2": case "--assets2": c.setAssets2(raw); break;
+                        case "--name": c.setName(raw); break;
+                        case "--text": c.setText(Collections.singletonList(raw)); break;
+                        case "--scale": c.setScale(Double.parseDouble(raw)); break;
+                        case "--color": c.setColor(raw); break;
+                        case "--opacity": c.setOpacity(Double.parseDouble(raw)); break;
+                        case "--id": c.setId(Integer.parseInt(raw)); break;
+                        case "--maxString": c.setMaxString(Integer.parseInt(raw)); break;
+                        case "--wrap": case "--text-align": case "--vertical-align":
+                            c.getExtraProps().put(flag.getKey().substring(2), raw);
+                            break;
+                        case "--event": resolveEventRef(raw, c, config); break;
+                    }
+                }
+                break;
+        }
+        manager.update(player, config, c);
     }
 
     private static void executeConsole(Player player, List<String> parts) {
@@ -300,6 +200,7 @@ public class EventExecutor {
     }
 
     private static void resolveEventRef(String ref, ComponentData comp, UiConfig config) {
+        if (ref.startsWith("events.")) ref = ref.substring(7);
         if (ref.contains(".")) {
             String[] parts = ref.split("\\.");
             if (parts.length >= 3) {
@@ -319,61 +220,7 @@ public class EventExecutor {
         }
     }
 
-    public static VexComponents buildComponent(ComponentData comp, Player player, UiConfig config) {
-        String type = comp.getType() != null ? comp.getType().toLowerCase() : "image";
-        String assets = comp.getAssets();
-
-        DebugLog.log("[BuildComp] comp=" + comp.getGroupId() + "." + comp.getReactId()
-            + " type=" + type + " x=" + comp.getX() + " y=" + comp.getY()
-            + " w=" + comp.getWidth() + " h=" + comp.getHeight());
-
-        switch (type) {
-            case "color": {
-                String color = comp.getColor();
-                if (color == null) {
-                    DebugLog.warn("[BuildComp] color component has no color! comp=" + comp.getGroupId() + "." + comp.getReactId());
-                    return null;
-                }
-                String url = ColorBlockCache.getUrl(color, comp.getOpacity());
-                DebugLog.log("[BuildComp] color block: color=" + color + " opacity=" + comp.getOpacity() + " urlLen=" + url.length());
-                return new VexImage(url, comp.getX(), comp.getY(), comp.getWidth(), comp.getHeight());
-            }
-            case "image": {
-                if (assets == null) return null;
-                assets = PlaceholderEngine.replace(assets, player);
-                return new VexImage(assets, comp.getX(), comp.getY(), comp.getWidth(), comp.getHeight());
-            }
-            case "button": {
-                if (assets == null) return null;
-                assets = PlaceholderEngine.replace(assets, player);
-                String assets2 = comp.getAssets2() != null ? PlaceholderEngine.replace(comp.getAssets2(), player) : assets;
-                String btnName = comp.getName() != null ? PlaceholderEngine.replace(comp.getName(), player) : "";
-                VexButton btn = new VexButton(comp.getReactId(), btnName, assets, assets2,
-                        comp.getX(), comp.getY(), comp.getWidth(), comp.getHeight());
-                List<String> onClickCmds = comp.getEvent().get("onClick");
-                if (onClickCmds != null) {
-                    btn.setFunction(p -> {
-                        List<String> resolved = resolveEventCommands(onClickCmds, config);
-                        EventExecutor.execute(p, resolved, config);
-                    });
-                }
-                return btn;
-            }
-            case "text": {
-                List<String> textLines = PlaceholderEngine.replaceList(comp.getText(), player);
-                return new VexText(comp.getX(), comp.getY(), textLines, comp.getScale());
-            }
-            case "input": {
-                String preText = comp.getText().isEmpty() ? "" : PlaceholderEngine.replace(comp.getText().get(0), player);
-                return new VexTextField(comp.getX(), comp.getY(), comp.getWidth(), comp.getHeight(),
-                        comp.getMaxString(), comp.getId(), preText);
-            }
-            default:
-                return null;
-        }
-    }
-
-    private static List<String> resolveEventCommands(List<String> cmds, UiConfig config) {
+    public static List<String> resolveEventCommands(List<String> cmds, UiConfig config) {
         List<String> resolved = new ArrayList<>();
         for (String cmd : cmds) {
             if (cmd.startsWith("@ref:")) {
@@ -400,22 +247,6 @@ public class EventExecutor {
             }
         }
         return resolved;
-    }
-
-    private static void addToOpenedGui(OpenedVexGui opened, VexComponents vc) {
-        if (vc instanceof DynamicComponent) {
-            opened.addDynamicComponent((DynamicComponent) vc);
-        }
-    }
-
-    private static void removeFromOpenedGui(OpenedVexGui opened, VexComponents vc) {
-        if (vc instanceof DynamicComponent) {
-            opened.removeDynamicComponent((DynamicComponent) vc);
-        }
-    }
-
-    private static int parseInt(String s) {
-        try { return Integer.parseInt(s); } catch (Exception e) { return 0; }
     }
 
     private static class IfContext {

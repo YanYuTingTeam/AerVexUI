@@ -103,14 +103,15 @@ public class ConfigLoader {
         ComponentData comp = new ComponentData();
         comp.setGroupId(groupId);
         comp.setReactId(reactId);
+        comp.setOrigin(sec.getString("origin"));
         comp.setXExpr(sec.getString("x", "0"));
         comp.setYExpr(sec.getString("y", "0"));
-        comp.setWidthExpr(sec.getString("width", "0"));
-        comp.setHeightExpr(sec.getString("height", "0"));
+        comp.setWidthExpr(sec.getString("width"));
+        comp.setHeightExpr(sec.getString("height"));
         comp.setType(sec.getString("type", "image"));
         comp.setAssets(sec.getString("assets", null));
         comp.setAssets2(sec.getString("assets2", null));
-        comp.setScale(sec.getDouble("scale", 1.0));
+        comp.setScale(Double.parseDouble(sec.getString("scale", "1.0")));
         comp.setId(sec.getInt("id", 0));
         comp.setMaxString(sec.getInt("maxString", 50));
         comp.setName(sec.getString("name", null));
@@ -150,7 +151,7 @@ public class ConfigLoader {
         }
 
         Set<String> standardKeys = new HashSet<>(Arrays.asList(
-            "x", "y", "width", "height", "type", "assets", "assets2",
+            "x", "y", "width", "height", "origin", "type", "assets", "assets2",
             "text", "scale", "id", "maxString", "name", "event", "color", "opacity", "animation"
         ));
         for (String key : sec.getKeys(false)) {

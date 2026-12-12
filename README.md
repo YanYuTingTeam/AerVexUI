@@ -72,8 +72,9 @@ events:
 | 字段 | 类型 | 说明                                 |
 |------|------|------------------------------------|
 | `title` | String | GUI 背景贴图url |
-| `x` | String | GUI 显示 X 坐标              |
-| `y` | String | GUI 显示 Y 坐标              |
+| `origin` | String | 窗口在屏幕上的原点，未写时继承顶层 `origin` |
+| `x` | String | 窗口 X 偏移，默认 `0`，单独写 `-1` 时水平居中 |
+| `y` | String | 窗口 Y 偏移，默认 `0`，单独写 `-1` 时垂直居中 |
 | `width` | String | GUI 宽度                             |
 | `height` | String | GUI 高度                             |
 | `closable` | boolean | 是否允许玩家通过 Esc/E 键关闭. 默认 `true`      |
@@ -102,7 +103,44 @@ HUD 模式(`no-pointer`)下 `input` 类型组件不支持, 会被跳过. 按钮�
 | `center-bottom` | 正下方居中. x 从中心左右偏移, y 向上  |
 | `center-center` | 正中心                     |
 
-原点同时影响 `window` 位置和组件坐标
+顶层 `origin` 是窗口和组件的共同默认值。`window.origin` 只覆盖窗口自身的原点。每个组件也可以单独指定 `origin`，不继承 `window.origin`。
+
+- 窗口以客户端屏幕为父容器，普通 GUI 组件以窗口为父容器。HUD 组件直接使用屏幕，忽略 `window`。
+- 右侧和底部原点的正偏移指向容器内侧。居中时先对齐组件与父容器的中心，再向右、向下偏移。计算时包含组件自身宽高。
+- 只有 `window.x`、`window.y` 单独写 `-1` 会保留 VexView 的自动居中语义。组件的 `-1` 仍是普通偏移量。
+
+下面的窗口在屏幕正中，标题相对窗口顶部居中，关闭按钮距窗口右上角 5 个坐标单位。
+
+```yaml
+origin: left-top
+window:
+  title: '[local]bg.png'
+  origin: center-center
+  x: 0
+  y: 0
+  width: 60vw
+  height: 70vh
+groups:
+  main:
+    title:
+      type: text
+      origin: center-top
+      y: 10px
+      width: '(100% - 60px)'
+      height: auto
+      wrap: true
+      text: ['欢迎，%player_name%']
+    close:
+      type: button
+      assets: '[local]close.png'
+      origin: right-top
+      x: 5px
+      y: 5px
+      width: 16px
+      height: 16px
+```
+
+每次打开时为玩家创建独立的布局。收到窗口尺寸变化事件时重新计算尺寸和位置，正在播放的动画保留进度，限时 HUD 不重置倒计时。窗口几何变化或修改输入框需要重新打开 GUI，插件会保留 VexView 已同步的输入内容，不重复执行 `onOpen`。
 
 ### 单位
 
@@ -110,14 +148,14 @@ HUD 模式(`no-pointer`)下 `input` 类型组件不支持, 会被跳过. 按钮�
 
 | 单位 | 示例            | 说明 |
 |------|---------------|------|
-| `px` | `100`或`100px` | 像素(默认) |
-| `%` | `50%`         | 相对于父容器(GUI = window, HUD = 屏幕) |
+| `px` | `100` 或 `100px` | VexView 坐标单位（默认），受客户端 GUI 缩放影响 |
+| `%` | `50%` | `x`、`width` 按父容器宽度，`y`、`height` 按父容器高度 |
 | `vw` | `50vw`        | 相对于屏幕宽度 |
 | `vh` | `50vh`        | 相对于屏幕高度 |
 
-用法实际上就跟`html`是一样的
+支持小数、括号、四则运算和混合单位，如 `12.5%`、`(50 + 10)%`、`(50% - 10px)`、`100vw - 20px`。`vw` 和 `vh` 始终使用屏幕尺寸，即使它们出现在另一个轴的表达式中。
 
-不带单位时默认为`px`. 单位可以和表达式混合使用 比如 `'(50 + 10)%`
+除自动测量的文本外，组件必须提供宽高。最终宽高四舍五入后必须大于零。坐标允许负数。错误单位、非法原点、无效引用、除零等错误会记录在控制台，打开失败或动态修改失败时保留原界面。
 
 ### 组件通用字段
 
@@ -125,6 +163,7 @@ HUD 模式(`no-pointer`)下 `input` 类型组件不支持, 会被跳过. 按钮�
 
 | 字段 | 类型 | 说明                                   |
 |------|------|--------------------------------------|
+| `origin` | String | 组件原点，未写时继承顶层 `origin` |
 | `x` | String | X 坐标                           |
 | `y` | String | Y 坐标                           |
 | `width` | String | 宽度                             |
@@ -198,7 +237,13 @@ title_text:
 | 字段 | 说明 |
 |------|------|
 | `text` | 文本内容列表，每项为一行 |
-| `scale` | 文本缩放比例，默认 `1.0` |
+| `scale` | 正数，默认 `1.0`，GUI、静态和动画 HUD 使用相同缩放 |
+| `width`、`height` | 布局框尺寸，省略或写 `auto` 时根据占位符替换后的文本和缩放估算 |
+| `text-align` | 文本块水平对齐，`left`、`center` 或 `right`，默认跟随原点横轴 |
+| `vertical-align` | 文本块垂直对齐，`top`、`center` 或 `bottom`，默认跟随原点纵轴 |
+| `wrap` | 默认 `false`。设为 `true` 且给定宽度时，按字符换行，保留颜色和样式 |
+
+VexText 不提供字形裁剪。宽高用于布局和对齐，缩放由 `scale` 控制。测量使用服务端 Minecraft 字体度量、常见中文字符宽度估算和多行行距。自定义字体或客户端资源包可能产生偏差。多行文本整体对齐，按最长行估算块宽。
 
 ### input - 输入框组件
 
@@ -248,7 +293,7 @@ bg_block:
 
 `x`、`y`、`width`、`height` 字段支持数学表达式，可以引用其他组件的属性.
 - VexView坐标系：X轴向右增大，Y轴向下增大，原点为 GUI 左上角
-- 表达式求值仅支持整数运算
+- 布局使用独立的算术解析器，在 JDK 8 和 17 上都不需要 JavaScript 引擎。事件 `--if` 仍使用单独的脚本引擎。
 
 ### 引用语法
 
@@ -291,7 +336,9 @@ groups:
 
 支持的运算符：`+`、`-`、`*`、`/`，支持括号 `()` 控制优先级
 
-表达式在 UI 打开时一次性求值，结果为整数
+组件可以引用声明在后面的组件。`x`、`y` 引用的是单位换算后、原点转换前的逻辑偏移，不包含动画位移。相同原点下引用另一个组件的 `x` 不会重复镜像。不同原点之间引用时，数值仍由引用方的原点解释。`width`、`height` 引用布局尺寸。依赖按字段求值，禁止循环引用。
+
+例如宽度为 200 的窗口中，`main.header.width` 为 `50%` 时，`main.header.width + 5px` 等于 105。调整 `header` 的宽度后，引用它的组件会自动重新布局。
 
 ---
 
@@ -379,7 +426,13 @@ my_button:
 - '-set -g 分组id -r 组件id --url "<新URL>" --x "10" --y "20"'
 ```
 
-`-r` 参数不允许为空. 支持的 `--` 参数：`--url`、`--url2`、`--name`、`--x`、`--y`、`--width`、`--height`
+`-g` 和 `-r` 必填。`-set` 和 `-create` 的 `--x`、`--y`、`--width`、`--height`、`--origin` 与 YAML 使用相同规则。含空格的值要用引号包裹。还可使用 `--url`、`--url2`、`--name`、`--text`、`--scale`、`--wrap`、`--text-align`、`--vertical-align` 等类型对应的参数。
+
+```yaml
+- '-set -g main -r close --origin right-top --x "10px" --width "25% - 5px"'
+```
+
+修改仅作用于当前玩家。组件与依赖它的位置、尺寸会立即刷新，HUD 会使用原 ID 更新。`-refresh` 和 `-vis` 会按当前屏幕尺寸重新计算。
 
 ### -create 创建组件
 
@@ -387,7 +440,7 @@ my_button:
 - '-create -g 分组id -r 组件id --type "button" --assets "[local]btn.png" --x "10" --y "20" --width "80" --height "20" --text "按钮" --event "events.my_event"'
 ```
 
-如果要创建的组件已存在，等同于先执行 `-delete -g 分组id -r 组件id forever` 再创建
+同组同 ID 的组件会在新布局验证通过后被替换。动态创建及修改只对本次打开有效。
 
 通过 `-create` 创建的组件不在原始配置中，因此无法直接定义 event. 可通过以下方式指定：
 - `--event eventId`：引用 `events` 节中定义的事件
@@ -407,7 +460,7 @@ my_button:
 - `temp`：临时删除，下次打开 UI 时会根据配置文件重新表现
 - `forever`：永久删除，直到插件重载才会重新表现
 
-我用最直白最不绕弯子最..的话向你解释：`forever` 删除的组件在 `/aervexui reload` 后会恢复，`temp` 删除的组件在重新打开 GUI 时恢复
+删除记录按玩家和 UI 隔离。`forever` 在重载后再次打开时恢复，`temp` 在下次打开时恢复。
 
 ### -refresh 刷新组件
 
@@ -462,7 +515,7 @@ my_button:
 
 ## 动画系统 (Animation)
 
-组件支持Slide动画, 可以在打开UI时让组件从屏幕外滑入, 实现入场/出场效果. 目前仅 `image`、`button`、`color` 类型组件支持动画(底层依赖DynamicComponent)
+`image`、`button`、`color` 和 `text` 支持滑动动画。打开时直接显示起始位置，`input` 不支持动画。
 
 ### render-time: animtime
 
@@ -533,18 +586,18 @@ animation:
 
 ### 特殊位置值
 
-`from-x`、`from-y`、`to-x`、`to-y` 除了写数字外, 还支持以下特殊值
+动画坐标和组件使用相同的单位、表达式与原点。特殊方向只允许用于对应的轴。
 
 | 值 | 说明 |
 |------|------|
 | `target` | 组件配置文件中的x/y值(即组件的"家") |
-| `left` | 屏幕左侧外面, 等价于 `-组件宽度` |
-| `right` | 屏幕右侧外面, 等价于 `屏幕宽度+1` |
-| `top` | 屏幕上方外面, 等价于 `-组件高度` |
-| `bottom` | 屏幕下方外面, 等价于 `屏幕高度+1` |
-| 数字 | 直接指定像素坐标, 如 `300` |
+| `left` | 父容器左侧外面, 等价于 `-组件宽度` |
+| `right` | 父容器右侧外面，等价于 `父容器宽度+1` |
+| `top` | 父容器上方外面, 等价于 `-组件高度` |
+| `bottom` | 父容器下方外面，等价于 `父容器高度+1` |
+| 数字或表达式 | 相对组件原点的偏移，如 `300`、`50%`、`10vw - 5px` |
 
-特殊位置值只在HUD模式(`no-pointer: true`)下有意义, 因为HUD模式以屏幕为参考系. GUI模式下坐标是相对GUI窗口的
+GUI 的 `left/right/top/bottom` 表示窗口外侧，HUD 表示屏幕外侧。方向值按实际边界计算，不受 `origin` 镜像影响。
 
 ### 缓动函数 (Easing)
 
@@ -630,7 +683,7 @@ animation:
 - '-msg 你有权限'
 ```
 
-`--if` 后面的内容为Jvav表达式，通过Nashorn执行. 可用变量：
+`--if` 通过 Nashorn 或兼容的 JavaScript 引擎执行。引擎不可用时条件为假。支持以下变量。
 
 | 变量 | 类型 | 说明 |
 |------|------|------|
@@ -849,8 +902,8 @@ groups:
             easing: ease-in
 
     notice_text:
-      x: '110'
-      y: '55'
+      x: 'main.notice_bg.x + 10px'
+      y: 'main.notice_bg.y + 5px'
       width: '180'
       height: '20'
       type: 'text'
@@ -860,7 +913,7 @@ groups:
       animation:
         onOpen:
           - type: slide
-            from-x: left
+            from-x: '10px - main.notice_bg.width'
             to-x: target
             duration: 20
             easing: ease-out
@@ -868,7 +921,7 @@ groups:
             duration: 60
           - type: slide
             from-x: target
-            to-x: right
+            to-x: '100vw + 11px'
             duration: 20
             easing: ease-in
 ```

@@ -4,228 +4,162 @@ import com.aermini.vexui.AerVexUI;
 import com.aermini.vexui.config.ComponentData;
 import com.aermini.vexui.config.ConfigLoader;
 import com.aermini.vexui.config.UiConfig;
-import com.aermini.vexui.engine.AnimationManager;
 import com.aermini.vexui.engine.DebugLog;
-import com.aermini.vexui.engine.PlaceholderEngine;
-import com.aermini.vexui.engine.UnitResolver;
+import com.aermini.vexui.engine.Layout;
 import lk.vexview.api.VexViewAPI;
 import lk.vexview.gui.VexGui;
-import lk.vexview.hud.VexButtonShow;
-import lk.vexview.hud.VexImageShow;
-import lk.vexview.hud.VexTextShow;
-import lk.vexview.gui.components.VexButton;
-import lk.vexview.gui.components.VexComponents;
-import lk.vexview.gui.components.VexImage;
-import lk.vexview.gui.components.VexText;
 import org.bukkit.entity.Player;
+
 import java.io.File;
 import java.util.*;
+import java.util.logging.Logger;
 
 public class GuiManager {
     private final AerVexUI plugin;
-    private Map<String, UiConfig> loadedConfigs = new LinkedHashMap<>();
-    private Map<UUID, UiConfig> openPlayerGuis = new HashMap<>();
-    private Map<UUID, List<String>> permanentSmallWindows = new HashMap<>();
-    public GuiManager(AerVexUI p) {
-        this.plugin = p;
+    private final Map<String, UiConfig> loadedConfigs = new LinkedHashMap<>();
+    private final Map<UUID, UiSession> sessions = new HashMap<>();
+    private final Map<UUID, Set<String>> deleted = new HashMap<>();
+
+    public GuiManager(AerVexUI plugin) {
+        this.plugin = plugin;
     }
 
     public void reloadConfigs() {
         DebugLog.init(plugin);
-        DebugLog.log("[Reload] debug=" + DebugLog.isEnabled());
-        loadedConfigs.clear();
-        File uiDir = new File(plugin.getDataFolder(), "ui");
-        List<UiConfig> configs = ConfigLoader.loadAllUiConfigs(uiDir);
-        for (UiConfig config : configs) {
-            loadedConfigs.put(config.getFileName(), config);
-            DebugLog.log("[Reload] loaded config: " + config.getFileName()
-                + " noPointer=" + config.isNoPointer()
-                + " animTimeMode=" + config.isAnimTimeMode()
-                + " renderTime=" + config.getRenderTime()
-                + " groups=" + config.getGroups().size());
-        }
+        load(ConfigLoader.loadAllUiConfigs(new File(plugin.getDataFolder(), "ui")));
         plugin.getLogger().info("Loaded " + loadedConfigs.size() + " UI configs");
     }
 
-    public UiConfig getConfig(String name) {
-        return loadedConfigs.get(name);
+    void load(Collection<UiConfig> templates) {
+        loadedConfigs.clear();
+        deleted.clear();
+        for (UiConfig config : templates) loadedConfigs.put(config.getFileName(), config);
     }
 
-    public Collection<UiConfig> getAllConfigs() {
-        return loadedConfigs.values();
-    }
+    public UiConfig getConfig(String name) { return loadedConfigs.get(name); }
+    public Collection<UiConfig> getAllConfigs() { return loadedConfigs.values(); }
 
-    public void openGui(Player player, String uiName) {
-        UiConfig config = loadedConfigs.get(uiName);
-        if (config == null) {
+    public boolean openGui(Player player, String uiName) {
+        UiConfig template = loadedConfigs.get(uiName);
+        if (template == null) {
             player.sendMessage("§7§l▎ §6§lAerVexUI §r§c● §7UI不存在");
-            return;
+            return false;
         }
-
-        DebugLog.log("[OpenGui] player=" + player.getName() + " ui=" + uiName
-            + " noPointer=" + config.isNoPointer()
-            + " animTimeMode=" + config.isAnimTimeMode()
-            + " renderTime=" + config.getRenderTime());
-
-        List<String> hadHudIds = permanentSmallWindows.get(player.getUniqueId());
-        boolean sameHud = config.isNoPointer() && hadHudIds != null && openPlayerGuis.get(player.getUniqueId()) == config;
-        if (!sameHud) {
-            closeSmallWindow(player);
-        }
-
-        UnitResolver.resolveUnits(config, player);
-        ComponentBuilder.evaluateAllExpressions(config);
-        ComponentBuilder.buildAllComponents(config, player);
-        Map<String, Object> win = config.getWindow();
-        String bgUrl = getString(win, "title", "");
-        bgUrl = PlaceholderEngine.replace(bgUrl, player);
-        int x = getInt(win, "x", -1);
-        int y = getInt(win, "y", -1);
-        int w = getInt(win, "width", 200);
-        int h = getInt(win, "height", 150);
-
-        List<VexComponents> components = new ArrayList<>();
-        for (Map.Entry<String, Map<String, ComponentData>> groupEntry : config.getGroups().entrySet()) {
-            for (Map.Entry<String, ComponentData> compEntry : groupEntry.getValue().entrySet()) {
-                ComponentData comp = compEntry.getValue();
-                if (comp.isForeverDeleted() || !comp.isVisible()) continue;
-                VexComponents vc = comp.getBuiltComponent();
-                if (vc != null) {
-                    components.add(vc);
-                }
+        UUID uid = player.getUniqueId();
+        UiConfig config = template.copyForOpen();
+        Set<String> removed = deleted.getOrDefault(uid, Collections.emptySet());
+        for (ComponentData c : config.components()) {
+            if (removed.contains(uiName + "/" + c.key())) {
+                c.setForeverDeleted(true);
+                c.setVisible(false);
             }
         }
-
-        if (config.isNoPointer()) {
-            int renderTime = config.getRenderTime();
-            int screenW = VexViewAPI.getPlayerClientWindowWidth(player);
-            int screenH = VexViewAPI.getPlayerClientWindowHeight(player);
-            DebugLog.log("[OpenGui] HUD mode: screenW=" + screenW + " screenH=" + screenH + " renderTime=" + renderTime);
-            int idx = 0;
-            List<String> hudIds = new ArrayList<>();
-            for (Map.Entry<String, Map<String, ComponentData>> groupEntry : config.getGroups().entrySet()) {
-                for (Map.Entry<String, ComponentData> compEntry : groupEntry.getValue().entrySet()) {
-                    ComponentData comp = compEntry.getValue();
-                    if (comp.isForeverDeleted() || !comp.isVisible() || comp.getBuiltComponent() == null) {
-                        DebugLog.log("[OpenGui] SKIP idx=" + idx + " " + comp.getGroupId() + "." + comp.getReactId()
-                            + " deleted=" + comp.isForeverDeleted() + " visible=" + comp.isVisible()
-                            + " built=" + (comp.getBuiltComponent() != null));
-                        idx++;
-                        continue;
-                    }
-                    String hudId = "aervexui_hud_" + idx;
-                    hudIds.add(hudId);
-                    boolean hasAnim = comp.getAnimation() != null && !comp.getAnimation().getOnOpenSteps().isEmpty();
-                    DebugLog.log("[OpenGui] idx=" + idx + " hudId=" + hudId
-                        + " comp=" + comp.getGroupId() + "." + comp.getReactId()
-                        + " type=" + comp.getType()
-                        + " x=" + comp.getX() + " y=" + comp.getY()
-                        + " w=" + comp.getWidth() + " h=" + comp.getHeight()
-                        + " hasAnim=" + hasAnim
-                        + " vcClass=" + (comp.getBuiltComponent() != null ? comp.getBuiltComponent().getClass().getSimpleName() : "null"));
-                    if (!hasAnim) {
-                        VexComponents vc = comp.getBuiltComponent();
-                        if (vc instanceof VexImage) {
-                            VexViewAPI.sendHUD(player, new VexImageShow(hudId, (VexImage) vc, renderTime));
-                            DebugLog.log("[OpenGui] >> sendHUD VexImage id=" + hudId + " renderTime=" + renderTime);
-                        } else if (vc instanceof VexButton) {
-                            VexViewAPI.sendHUD(player, new VexButtonShow(hudId, (VexButton) vc, renderTime));
-                            DebugLog.log("[OpenGui] >> sendHUD VexButton id=" + hudId + " renderTime=" + renderTime);
-                        } else if (vc instanceof VexText) {
-                            VexViewAPI.sendHUD(player, new VexTextShow(hudId, (VexText) vc, renderTime));
-                            DebugLog.log("[OpenGui] >> sendHUD VexText id=" + hudId + " renderTime=" + renderTime);
-                        }
-                    } else {
-                        DebugLog.log("[OpenGui] >> defer to AnimationManager id=" + hudId + " animSteps=" + comp.getAnimation().getOnOpenSteps().size());
-                        AnimationManager.startAnimation(player, comp, config, screenW, screenH, true, hudId);
-                    }
-                    idx++;
-                }
+        UiSession session = new UiSession(player, config);
+        try {
+            Layout layout = new Layout(config, player, VexViewAPI.getPlayerClientWindowWidth(player),
+                    VexViewAPI.getPlayerClientWindowHeight(player));
+            UiSession previous = sessions.put(uid, session);
+            try {
+                session.render(layout);
+            } catch (RuntimeException failure) {
+                if (previous == null) sessions.remove(uid); else sessions.put(uid, previous);
+                throw failure;
             }
-            permanentSmallWindows.put(player.getUniqueId(), hudIds);
-            openPlayerGuis.put(player.getUniqueId(), config);
-            DebugLog.log("[OpenGui] HUD open done. totalCompIdx=" + idx);
-            return;
+            if (previous != null) {
+                previous.hudIds.values().removeAll(session.hudIds.values());
+                previous.close();
+            }
+            DebugLog.log("[Open] " + uiName + " " + player.getName() + " " + layout.screenW + "x" + layout.screenH);
+            return true;
+        } catch (IllegalArgumentException ex) {
+            player.sendMessage("§c[AerVexUI] " + uiName + " 布局无效，请查看控制台");
+            warn(uiName, ex);
+            return false;
         }
+    }
 
-        VexGui gui = new VexGui(bgUrl, x, y, w, h, components);
-        boolean closable = getBool(win, "closable", true);
-        gui.setClosable(closable);
+    /** Commit an edit only after the new layout (including dependants) has been validated. */
+    public void update(Player player, UiConfig config, ComponentData replacement) {
+        UUID uid = player.getUniqueId();
+        UiSession session = sessions.get(uid);
+        if (session == null || session.config != config) return;
+        Map<String, ComponentData> group = config.getGroups().computeIfAbsent(replacement.getGroupId(), k -> new LinkedHashMap<>());
+        String id = replacement.getReactId();
+        ComponentData previous = group.put(id, replacement);
+        try {
+            Layout old = session.layout;
+            session.render(new Layout(config, player, old.screenW, old.screenH));
+        } catch (RuntimeException failure) {
+            if (previous == null) group.remove(id); else group.put(id, previous);
+            if (group.isEmpty()) config.getGroups().remove(replacement.getGroupId());
+            throw failure;
+        }
+        String key = config.getFileName() + "/" + replacement.key();
+        if (replacement.isForeverDeleted()) deleted.computeIfAbsent(uid, k -> new HashSet<>()).add(key);
+        else if (deleted.containsKey(uid)) deleted.get(uid).remove(key);
+    }
 
-        VexViewAPI.openGui(player, gui);
-        openPlayerGuis.put(player.getUniqueId(), config);
-        DebugLog.log("[OpenGui] GUI mode opened. compCount=" + components.size());
+    public void resize(Player player, int width, int height) {
+        UiSession session = sessions.get(player.getUniqueId());
+        if (session == null || session.player != player || width <= 0 || height <= 0) return;
+        if (session.layout.screenW == width && session.layout.screenH == height) return;
+        if (session.opened && session.currentGui() == null) return;
+        try {
+            session.render(new Layout(session.config, player, width, height));
+        } catch (IllegalArgumentException ex) {
+            warn(session.config.getFileName(), ex);
+        }
+    }
 
-        int screenW = VexViewAPI.getPlayerClientWindowWidth(player);
-        int screenH = VexViewAPI.getPlayerClientWindowHeight(player);
-        for (Map.Entry<String, Map<String, ComponentData>> groupEntry : config.getGroups().entrySet()) {
-            for (Map.Entry<String, ComponentData> compEntry : groupEntry.getValue().entrySet()) {
-                ComponentData comp = compEntry.getValue();
-                if (comp.isForeverDeleted() || !comp.isVisible() || comp.getBuiltComponent() == null) continue;
-                if (comp.getAnimation() != null && !comp.getAnimation().getOnOpenSteps().isEmpty()) {
-                    AnimationManager.startAnimation(player, comp, config, screenW, screenH, false, null);
-                }
+    public void tick() {
+        for (UiSession session : new ArrayList<>(sessions.values())) {
+            Player player = session.player;
+            try {
+                if (!player.isOnline() || session.tick()) closeSmallWindow(player);
+            } catch (RuntimeException ex) {
+                warn(session.config.getFileName(), ex);
+                closeSmallWindow(player);
             }
         }
     }
 
-    public void onGuiClose(Player player) {
-        DebugLog.log("[Close] player=" + player.getName() + " removing from openPlayerGuis");
-        openPlayerGuis.remove(player.getUniqueId());
+    private void warn(String ui, RuntimeException ex) {
+        Logger logger = plugin == null ? Logger.getLogger("AerVexUI") : plugin.getLogger();
+        logger.warning("[Layout] " + ui + " -> " + ex.getMessage());
+    }
+
+    public UiConfig onGuiOpen(Player player, VexGui gui) {
+        UiSession session = sessions.get(player.getUniqueId());
+        if (session == null || gui == null || session.gui != gui || session.opened) return null;
+        session.opened = true;
+        return session.config;
+    }
+
+    public UiConfig onGuiClose(Player player, VexGui gui) {
+        UiSession session = sessions.get(player.getUniqueId());
+        if (session == null || gui == null || session.gui != gui) return null;
+        sessions.remove(player.getUniqueId());
+        return session.config;
     }
 
     public UiConfig getPlayerOpenGui(Player player) {
-        return openPlayerGuis.get(player.getUniqueId());
-    }
-
-    private static String getString(Map<String, Object> map, String key, String def) {
-        Object val = map.get(key);
-        return val != null ? val.toString() : def;
-    }
-
-    private static int getInt(Map<String, Object> map, String key, int def) {
-        Object val = map.get(key);
-        if (val instanceof Number) return ((Number) val).intValue();
-        try { return Integer.parseInt(val.toString()); } catch (Exception e) { return def; }
-    }
-
-    private static boolean getBool(Map<String, Object> map, String key, boolean def) {
-        Object val = map.get(key);
-        if (val instanceof Boolean) return (Boolean) val;
-        if (val != null) return Boolean.parseBoolean(val.toString());
-        return def;
+        UiSession session = sessions.get(player.getUniqueId());
+        return session == null ? null : session.config;
     }
 
     public List<String> getPermanentSmallWindow(Player player) {
-        return permanentSmallWindows.get(player.getUniqueId());
+        UiSession session = sessions.get(player.getUniqueId());
+        return session == null || session.gui != null ? null : new ArrayList<>(session.hudIds.values());
     }
 
     public void closeSmallWindow(Player player) {
-        DebugLog.log("[CloseSmallWindow] player=" + player.getName() + " hadWindow=" + permanentSmallWindows.containsKey(player.getUniqueId()));
-        AnimationManager.stopAll(player);
-        UUID uid = player.getUniqueId();
-        List<String> hudIds = permanentSmallWindows.remove(uid);
-        if (hudIds == null) return;
-        for (String hudId : hudIds) {
-            VexViewAPI.removeHUD(player, hudId);
-        }
+        UiSession session = sessions.remove(player.getUniqueId());
+        if (session != null) session.close();
     }
 
     public void closeAllSmallWindows() {
-        for (Map.Entry<UUID, List<String>> entry : permanentSmallWindows.entrySet()) {
-            Player p = plugin.getServer().getPlayer(entry.getKey());
-            if (p != null && p.isOnline()) {
-                for (String hudId : entry.getValue()) {
-                    VexViewAPI.removeHUD(p, hudId);
-                }
-            }
-        }
-        permanentSmallWindows.clear();
-        for (UUID uid : openPlayerGuis.keySet()) {
-            Player p = plugin.getServer().getPlayer(uid);
-            if (p != null && p.isOnline()) {
-                AnimationManager.stopAll(p);
-            }
-        }
+        for (UiSession session : sessions.values()) session.close();
+        sessions.clear();
+        deleted.clear();
     }
 }

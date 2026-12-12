@@ -1,74 +1,76 @@
 package com.aermini.vexui.builder;
 
 import com.aermini.vexui.config.ComponentData;
-import com.aermini.vexui.config.UiConfig;
-import com.aermini.vexui.engine.EventExecutor;
-import com.aermini.vexui.engine.ExprEngine;
-import com.aermini.vexui.engine.UnitResolver;
-import lk.vexview.api.VexViewAPI;
-import lk.vexview.gui.components.VexComponents;
+import com.aermini.vexui.engine.AnimationManager;
+import com.aermini.vexui.engine.ColorBlockCache;
+import com.aermini.vexui.engine.Layout;
+import com.aermini.vexui.engine.PlaceholderEngine;
+import lk.vexview.gui.components.*;
+import lk.vexview.hud.VexButtonShow;
+import lk.vexview.hud.VexImageShow;
+import lk.vexview.hud.VexShow;
+import lk.vexview.hud.VexTextShow;
 import org.bukkit.entity.Player;
-import java.util.Map;
 
-public class ComponentBuilder {
-    public static void evaluateAllExpressions(UiConfig config) {
-        for (int pass = 0; pass < 5; pass++) {
-            boolean changed = false;
-            for (Map.Entry<String, Map<String, ComponentData>> groupEntry : config.getGroups().entrySet()) {
-                for (Map.Entry<String, ComponentData> compEntry : groupEntry.getValue().entrySet()) {
-                    ComponentData comp = compEntry.getValue();
-                    int newX = ExprEngine.evaluate(comp.getXExpr(), config);
-                    int newY = ExprEngine.evaluate(comp.getYExpr(), config);
-                    int newW = ExprEngine.evaluate(comp.getWidthExpr(), config);
-                    int newH = ExprEngine.evaluate(comp.getHeightExpr(), config);
-                    if (newX != comp.getX() || newY != comp.getY() || newW != comp.getWidth() || newH != comp.getHeight()) changed = true;
-                    comp.setX(newX);
-                    comp.setY(newY);
-                    comp.setWidth(newW);
-                    comp.setHeight(newH);
-                }
-            }
-            if (!changed) break;
+import java.util.Locale;
+
+final class ComponentBuilder {
+    private ComponentBuilder() {}
+
+    static VexComponents build(Layout.Box box, Player player, long elapsed, VexComponents old) {
+        ComponentData c = box.component;
+        if (c.isForeverDeleted() || !c.isVisible()) return null;
+        AnimationManager.Point point = box.animation == null ? null : box.animation.at(elapsed);
+        int x = (point == null ? box.x : point.x) + box.textX;
+        int y = (point == null ? box.y : point.y) + box.textY;
+        String assets = c.getAssets();
+        switch (c.getType().toLowerCase(Locale.ROOT)) {
+            case "color":
+                if (c.getColor() == null) return null;
+                return new VexImage(ColorBlockCache.getUrl(c.getColor(), c.getOpacity()), x, y, box.w, box.h);
+            case "image":
+                if (assets == null) return null;
+                return new VexImage(PlaceholderEngine.replace(assets, player), x, y, box.w, box.h);
+            case "button":
+                if (assets == null) return null;
+                String normal = PlaceholderEngine.replace(assets, player);
+                String hover = c.getAssets2() == null ? normal : PlaceholderEngine.replace(c.getAssets2(), player);
+                String name = c.getName() == null ? "" : PlaceholderEngine.replace(c.getName(), player);
+                return new VexButton(c.getReactId(), name, normal, hover, x, y, box.w, box.h);
+            case "text":
+                return new VexText(x, y, box.lines, c.getScale());
+            case "input":
+                String initial = c.getText().isEmpty() ? "" : PlaceholderEngine.replace(c.getText().get(0), player);
+                if (old instanceof VexTextField && ((VexTextField) old).getTypedText() != null)
+                    initial = ((VexTextField) old).getTypedText();
+                return new VexTextField(x, y, box.w, box.h, c.getMaxString(), c.getId(), initial);
+            default:
+                return null;
         }
     }
 
-    public static void buildAllComponents(UiConfig config, Player player) {
-        applyUnitResolution(config, player);
-        for (Map.Entry<String, Map<String, ComponentData>> groupEntry : config.getGroups().entrySet()) {
-            for (Map.Entry<String, ComponentData> compEntry : groupEntry.getValue().entrySet()) {
-                ComponentData comp = compEntry.getValue();
-                if (comp.isForeverDeleted()) continue;
-                VexComponents vc = EventExecutor.buildComponent(comp, player, config);
-                comp.setBuiltComponent(vc);
-            }
+    /** Build the next frame from the resolved visual, without re-running placeholders every tick. */
+    static VexComponents move(VexComponents visual, int x, int y) {
+        if (visual instanceof VexImage) {
+            VexImage image = (VexImage) visual;
+            return new VexImage(image.getUrl(), x, y, image.getXs(), image.getYs());
         }
+        if (visual instanceof VexButton) {
+            VexButton button = (VexButton) visual;
+            return new VexButton(button.getId(), button.getName(), button.getUrl(), button.getUrl2(),
+                    x, y, button.getW(), button.getH());
+        }
+        VexText text = (VexText) visual;
+        return new VexText(x, y, text.getText(), text.getScale());
     }
 
-    public static void applyUnitResolution(UiConfig config, Player player) {
-        String origin = config.getOrigin();
-        int containerW = VexViewAPI.getPlayerClientWindowWidth(player);
-        int containerH = VexViewAPI.getPlayerClientWindowHeight(player);
-
-        java.util.Map<String, Object> win = config.getWindow();
-        int winW = UnitResolver.toPixels(String.valueOf(win.getOrDefault("width", "200")), config, containerW, containerH);
-        int winH = UnitResolver.toPixels(String.valueOf(win.getOrDefault("height", "150")), config, containerW, containerH);
-
-        for (Map.Entry<String, Map<String, ComponentData>> groupEntry : config.getGroups().entrySet()) {
-            for (Map.Entry<String, ComponentData> compEntry : groupEntry.getValue().entrySet()) {
-                ComponentData comp = compEntry.getValue();
-                int newX = UnitResolver.toPixels(comp.getXExpr(), config, winW, winH);
-                int newY = UnitResolver.toPixels(comp.getYExpr(), config, winW, winH);
-                int newW = UnitResolver.toPixels(comp.getWidthExpr(), config, winW, winH);
-                int newH = UnitResolver.toPixels(comp.getHeightExpr(), config, winW, winH);
-                comp.setWidth(newW);
-                comp.setHeight(newH);
-                if (origin != null && !origin.equals("left-top")) {
-                    newX = UnitResolver.resolveX(newX, newW, origin, containerW);
-                    newY = UnitResolver.resolveY(newY, newH, origin, containerH);
-                }
-                comp.setX(newX);
-                comp.setY(newY);
-            }
+    static VexShow hud(String id, VexComponents vc, int lifetime) {
+        if (vc instanceof VexImage) return new VexImageShow(id, (VexImage) vc, lifetime);
+        if (vc instanceof VexButton) return new VexButtonShow(id, (VexButton) vc, lifetime);
+        if (vc instanceof VexText) {
+            VexText t = (VexText) vc;
+            return new VexTextShow(id, t.getX(), t.getY(), t.getText(), lifetime, t.getScale());
         }
+        return null;
     }
 }

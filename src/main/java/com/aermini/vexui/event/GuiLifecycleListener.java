@@ -4,48 +4,56 @@ import com.aermini.vexui.builder.GuiManager;
 import com.aermini.vexui.config.ComponentData;
 import com.aermini.vexui.config.UiConfig;
 import com.aermini.vexui.engine.EventExecutor;
+import lk.vexview.event.PlayerClientWindowSizeEvent;
 import lk.vexview.event.gui.VexGuiCloseEvent;
 import lk.vexview.event.gui.VexGuiOpenEvent;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.plugin.Plugin;
+
 import java.util.List;
-import java.util.Map;
 
 public class GuiLifecycleListener implements Listener {
+    private final Plugin plugin;
     private final GuiManager guiManager;
-    public GuiLifecycleListener(GuiManager guiManager) {
+
+    public GuiLifecycleListener(Plugin plugin, GuiManager guiManager) {
+        this.plugin = plugin;
         this.guiManager = guiManager;
     }
 
     @EventHandler
     public void onGuiOpen(VexGuiOpenEvent event) {
         Player player = event.getPlayer();
-        UiConfig config = guiManager.getPlayerOpenGui(player);
-        if (config == null) return;
-        for (Map.Entry<String, Map<String, ComponentData>> groupEntry : config.getGroups().entrySet()) {
-            for (Map.Entry<String, ComponentData> compEntry : groupEntry.getValue().entrySet()) {
-                ComponentData comp = compEntry.getValue();
-                List<String> cmds = comp.getEvent().get("onOpen");
-                if (cmds != null && !cmds.isEmpty()) EventExecutor.execute(player, cmds, config);
-            }
-        }
+        dispatch(player, guiManager.onGuiOpen(player, event.getGui()), "onOpen");
     }
 
     @EventHandler
     public void onGuiClose(VexGuiCloseEvent event) {
         Player player = event.getPlayer();
-        UiConfig config = guiManager.getPlayerOpenGui(player);
+        dispatch(player, guiManager.onGuiClose(player, event.getGui()), "onClose");
+    }
+
+    private void dispatch(Player player, UiConfig config, String type) {
         if (config == null) return;
-        for (Map.Entry<String, Map<String, ComponentData>> groupEntry : config.getGroups().entrySet()) {
-            for (Map.Entry<String, ComponentData> compEntry : groupEntry.getValue().entrySet()) {
-                ComponentData comp = compEntry.getValue();
-                List<String> cmds = comp.getEvent().get("onClose");
-                if (cmds != null && !cmds.isEmpty()) EventExecutor.execute(player, cmds, config);
-            }
+        for (ComponentData comp : config.components()) {
+            if (comp.isForeverDeleted()) continue;
+            List<String> cmds = comp.getEvent().get(type);
+            if (cmds != null) EventExecutor.execute(player, EventExecutor.resolveEventCommands(cmds, config), config);
         }
-        guiManager.onGuiClose(player);
+    }
+
+    @EventHandler
+    public void onResize(PlayerClientWindowSizeEvent event) {
+        Player player = event.getPlayer();
+        int width = event.getClientWindowWidth();
+        int height = event.getClientWindowHeight();
+        Runnable resize = () -> guiManager.resize(player, width, height);
+        if (Bukkit.isPrimaryThread()) resize.run();
+        else Bukkit.getScheduler().runTask(plugin, resize);
     }
 
     @EventHandler

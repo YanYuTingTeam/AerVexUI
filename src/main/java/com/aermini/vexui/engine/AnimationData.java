@@ -9,6 +9,24 @@ public class AnimationData {
     public List<AnimStep> getOnOpenSteps() { return onOpenSteps; }
     public void setOnOpenSteps(List<AnimStep> onOpenSteps) { this.onOpenSteps = onOpenSteps; }
 
+    public AnimationData copy() {
+        AnimationData copy = new AnimationData();
+        for (AnimStep step : onOpenSteps) {
+            AnimStep s = new AnimStep();
+            s.type = step.type;
+            s.fromX = step.fromX;
+            s.fromY = step.fromY;
+            s.toX = step.toX;
+            s.toY = step.toY;
+            s.duration = step.duration;
+            s.easing = step.easing;
+            s.delay = step.delay;
+            s.easingArgs = step.easingArgs == null ? null : step.easingArgs.clone();
+            copy.onOpenSteps.add(s);
+        }
+        return copy;
+    }
+
     public static class AnimStep {
         private String type = "slide";
         private String fromX;

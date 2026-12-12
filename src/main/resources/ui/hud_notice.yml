@@ -31,11 +31,23 @@ groups:
             easing: linear
 
     notice_text:
-      x: '110'
-      y: '55'
+      x: 'main.notice_bg.x + 10px'
+      y: 'main.notice_bg.y + 5px'
       width: '180'
       height: '20'
       type: 'text'
       text:
         - '§f§lWelcome to the server!'
       scale: 1.0
+      animation:
+        onOpen:
+          - type: slide
+            from-x: '10px - main.notice_bg.width'
+            to-x: target
+            duration: 20
+          - type: wait
+            duration: 60
+          - type: slide
+            from-x: target
+            to-x: '100vw + 11px'
+            duration: 20

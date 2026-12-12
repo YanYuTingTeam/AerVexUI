@@ -68,7 +68,7 @@ public class EventParser {
         }
         if (line.startsWith("-delete ")) {
             entry.setType("-delete");
-            parseDeleteArgs(line.substring(8), entry);
+            parseFlagArgs(line.substring(8), entry);
             return entry;
         }
         if (line.startsWith("-refresh ")) {
@@ -78,7 +78,7 @@ public class EventParser {
         }
         if (line.startsWith("-vis ")) {
             entry.setType("-vis");
-            parseVisArgs(line.substring(5), entry);
+            parseFlagArgs(line.substring(5), entry);
             return entry;
         }
         if (line.startsWith("-console ")) {
@@ -101,67 +101,27 @@ public class EventParser {
     }
 
     private static void parseFlagArgs(String args, CommandEntry entry) {
-        String[] tokens = args.split("\\s+");
-        int i = 0;
-        while (i < tokens.length) {
-            String t = tokens[i];
-            if (t.equals("-g") && i + 1 < tokens.length) {
-                entry.getParts().add("-g");
-                entry.getParts().add(tokens[i + 1]);
-                i += 2;
-            } else if (t.equals("-r") && i + 1 < tokens.length) {
-                entry.getParts().add("-r");
-                entry.getParts().add(tokens[i + 1]);
-                i += 2;
-            } else if (t.startsWith("--") && i + 1 < tokens.length) {
-                entry.getParts().add(t);
-                entry.getParts().add(tokens[i + 1]);
-                i += 2;
+        StringBuilder token = new StringBuilder();
+        char quote = 0;
+        boolean started = false;
+        for (int i = 0; i < args.length(); i++) {
+            char ch = args.charAt(i);
+            if (quote != 0) {
+                if (ch == quote) quote = 0;
+                else if (ch == '\\' && i + 1 < args.length() && args.charAt(i + 1) == quote) token.append(args.charAt(++i));
+                else token.append(ch);
+            } else if (Character.isWhitespace(ch)) {
+                if (started) entry.getParts().add(token.toString());
+                started = false;
+                token.setLength(0);
             } else {
-                entry.getParts().add(t);
-                i++;
+                if (!started && (ch == '"' || ch == '\'')) quote = ch;
+                else token.append(ch);
+                started = true;
             }
         }
-    }
-
-    private static void parseDeleteArgs(String args, CommandEntry entry) {
-        String[] tokens = args.split("\\s+");
-        int i = 0;
-        while (i < tokens.length) {
-            String t = tokens[i];
-            if (t.equals("-g") && i + 1 < tokens.length) {
-                entry.getParts().add("-g");
-                entry.getParts().add(tokens[i + 1]);
-                i += 2;
-            } else if (t.equals("-r") && i + 1 < tokens.length) {
-                entry.getParts().add("-r");
-                entry.getParts().add(tokens[i + 1]);
-                i += 2;
-            } else {
-                entry.getParts().add(t);
-                i++;
-            }
-        }
-    }
-
-    private static void parseVisArgs(String args, CommandEntry entry) {
-        String[] tokens = args.split("\\s+");
-        int i = 0;
-        while (i < tokens.length) {
-            String t = tokens[i];
-            if (t.equals("-g") && i + 1 < tokens.length) {
-                entry.getParts().add("-g");
-                entry.getParts().add(tokens[i + 1]);
-                i += 2;
-            } else if (t.equals("-r") && i + 1 < tokens.length) {
-                entry.getParts().add("-r");
-                entry.getParts().add(tokens[i + 1]);
-                i += 2;
-            } else {
-                entry.getParts().add(t);
-                i++;
-            }
-        }
+        if (quote != 0) throw new IllegalArgumentException("未闭合的引号 " + args);
+        if (started) entry.getParts().add(token.toString());
     }
 
     private static void parseCmdArgs(String args, CommandEntry entry) {

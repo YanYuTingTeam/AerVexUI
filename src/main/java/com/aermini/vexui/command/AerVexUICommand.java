@@ -94,13 +94,13 @@ public class AerVexUICommand implements CommandExecutor, TabCompleter {
             return;
         }
 
-        guiManager.openGui(target, uiName);
+        if (!guiManager.openGui(target, uiName)) return;
         sender.sendMessage("§7§l▎ §6§lAerVexUI §r§a● §7已为玩家 §f" + target.getName() + " §7打开UI §e§l" + uiName);
     }
 
     public static boolean hasVexView(Player player) {
         try {
-            return VexViewAPI.getPlayerClientWindowWidth(player) > 0;
+            return VexViewAPI.getPlayerClientWindowWidth(player) > 0 && VexViewAPI.getPlayerClientWindowHeight(player) > 0;
         } catch (Exception e) {
             return false;
         }

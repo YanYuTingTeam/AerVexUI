@@ -3,7 +3,6 @@ package com.aermini.vexui;
 import com.aermini.vexui.builder.GuiManager;
 import com.aermini.vexui.command.AerVexUICommand;
 import com.aermini.vexui.config.ConfigLoader;
-import com.aermini.vexui.engine.AnimationManager;
 import com.aermini.vexui.engine.DebugLog;
 import com.aermini.vexui.engine.EventExecutor;
 import com.aermini.vexui.engine.ExprEngine;
@@ -35,16 +34,16 @@ public class AerVexUI extends JavaPlugin {
         ConfigLoader.init(this);
         ExprEngine.init(this);
         EventParser.init(this);
-        EventExecutor.setPlugin(this);
-        AnimationManager.init(this);
         guiManager = new GuiManager(this);
+        EventExecutor.init(this, guiManager);
+        Bukkit.getScheduler().runTaskTimer(this, guiManager::tick, 1, 1);
         guiManager.reloadConfigs();
         AerVexUICommand cmdHandler = new AerVexUICommand(guiManager);
         getCommand("aervexui").setExecutor(cmdHandler);
         getCommand("aervexui").setTabCompleter(cmdHandler);
         Bukkit.getPluginManager().registerEvents(new ButtonClickListener(guiManager), this);
         Bukkit.getPluginManager().registerEvents(new KeyBoardListener(guiManager), this);
-        Bukkit.getPluginManager().registerEvents(new GuiLifecycleListener(guiManager), this);
+        Bukkit.getPluginManager().registerEvents(new GuiLifecycleListener(this, guiManager), this);
         getLogger().info("============== AerVexUI ==============");
         getLogger().info(" ");
         getLogger().info(" 当你看到这条消息时，说明插件已经成功被启用.");
@@ -60,8 +59,6 @@ public class AerVexUI extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        AnimationManager.stopAll();
-        AnimationManager.shutdown();
         if (guiManager != null) {
             guiManager.closeAllSmallWindows();
         }

@@ -1,0 +1,30 @@
+origin: left-top
+window:
+  origin: center-center
+  width: 50vw
+  height: 50%
+groups:
+  g:
+    title:
+      type: text
+      text: ['§a测试 %player_name%']
+      origin: center-top
+      y: 10px
+      width: 100% - 50px
+      height: auto
+      scale: '1.25'
+      wrap: true
+      animation:
+        onOpen:
+          - type: slide
+            from-y: top
+            to-y: target
+            duration: 2
+    close:
+      type: button
+      assets: '[local]close.png'
+      origin: right-top
+      x: 5
+      y: 5
+      width: 16
+      height: 16
