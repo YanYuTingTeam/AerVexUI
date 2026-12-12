@@ -4,7 +4,6 @@ import com.aermini.vexui.config.ComponentData;
 import com.aermini.vexui.config.UiConfig;
 import com.aermini.vexui.engine.AnimationManager;
 import com.aermini.vexui.engine.Layout;
-import com.aermini.vexui.engine.PlaceholderEngine;
 import lk.vexview.api.VexViewAPI;
 import lk.vexview.gui.OpenedVexGui;
 import lk.vexview.gui.VexGui;
@@ -34,7 +33,7 @@ final class UiSession {
     void render(Layout next) {
         boolean hud = config.isNoPointer();
         boolean reopen = !hud && (layout == null || layout.width != next.width || layout.height != next.height
-                || layout.x != next.x || layout.y != next.y);
+                || layout.x != next.x || layout.y != next.y || !layout.background.equals(next.background));
         List<Layout.Box> changed = new ArrayList<>();
         Map<String, VexComponents> prior = new HashMap<>();
         for (Layout.Box box : next.boxes.values()) {
@@ -43,7 +42,7 @@ final class UiSession {
             if (old != null) prior.put(key, old.component.getBuiltComponent());
             if (old == null || old.component != box.component || old.x != box.x || old.y != box.y
                     || old.w != box.w || old.h != box.h || old.textX != box.textX || old.textY != box.textY
-                    || !old.lines.equals(box.lines) || box.animation != null) {
+                    || !Objects.equals(old.asset, box.asset) || !old.lines.equals(box.lines) || box.animation != null) {
                 changed.add(box);
                 // VexTextField cannot be removed or added through the dynamic component API.
                 if (!hud && (prior.get(key) instanceof VexTextField || "input".equalsIgnoreCase(box.component.getType())))
@@ -83,8 +82,7 @@ final class UiSession {
             List<VexComponents> visible = new ArrayList<>();
             for (VexComponents vc : built.values()) if (vc != null) visible.add(vc);
             Map<String, Object> window = config.getWindow();
-            String url = PlaceholderEngine.replace(String.valueOf(window.getOrDefault("title", "")), player);
-            gui = new VexGui(url, next.x, next.y, next.width, next.height, visible);
+            gui = new VexGui(next.background, next.x, next.y, next.width, next.height, visible);
             gui.setClosable(Boolean.parseBoolean(String.valueOf(window.getOrDefault("closable", true))));
             VexViewAPI.openGui(player, gui);
         } else {

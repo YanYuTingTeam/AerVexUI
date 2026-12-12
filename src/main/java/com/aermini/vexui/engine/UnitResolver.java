@@ -68,6 +68,10 @@ public final class UnitResolver {
             if (ref.lookingAt()) {
                 value = references.applyAsDouble(ref.group());
                 pos = ref.end();
+            } else if (take("mw")) {
+                return references.applyAsDouble("mw");
+            } else if (take("mh")) {
+                return references.applyAsDouble("mh");
             } else {
                 Matcher number = NUMBER.matcher(expression).region(pos, expression.length());
                 if (!number.lookingAt()) throw invalid();
@@ -78,6 +82,8 @@ public final class UnitResolver {
         if (take("%")) return value * parent.getAsDouble() / 100.0;
         if (take("vw")) return value * screenW / 100.0;
         if (take("vh")) return value * screenH / 100.0;
+        if (take("mw")) return value * references.applyAsDouble("mw") / 100.0;
+        if (take("mh")) return value * references.applyAsDouble("mh") / 100.0;
         take("px");
         return value;
     }

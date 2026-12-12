@@ -151,6 +151,7 @@ public class EventExecutor {
                         case "--opacity": c.setOpacity(Double.parseDouble(raw)); break;
                         case "--id": c.setId(Integer.parseInt(raw)); break;
                         case "--maxString": c.setMaxString(Integer.parseInt(raw)); break;
+                        case "--original-width": case "--original-height":
                         case "--wrap": case "--text-align": case "--vertical-align":
                             c.getExtraProps().put(flag.getKey().substring(2), raw);
                             break;

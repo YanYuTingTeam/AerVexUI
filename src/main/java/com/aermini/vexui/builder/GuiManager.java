@@ -5,6 +5,7 @@ import com.aermini.vexui.config.ComponentData;
 import com.aermini.vexui.config.ConfigLoader;
 import com.aermini.vexui.config.UiConfig;
 import com.aermini.vexui.engine.DebugLog;
+import com.aermini.vexui.engine.ImageSizes;
 import com.aermini.vexui.engine.Layout;
 import lk.vexview.api.VexViewAPI;
 import lk.vexview.gui.VexGui;
@@ -16,6 +17,7 @@ import java.util.logging.Logger;
 
 public class GuiManager {
     private final AerVexUI plugin;
+    private ImageSizes imageSizes = new ImageSizes();
     private final Map<String, UiConfig> loadedConfigs = new LinkedHashMap<>();
     private final Map<UUID, UiSession> sessions = new HashMap<>();
     private final Map<UUID, Set<String>> deleted = new HashMap<>();
@@ -26,6 +28,7 @@ public class GuiManager {
 
     public void reloadConfigs() {
         DebugLog.init(plugin);
+        imageSizes = ImageSizes.load(plugin.getDataFolder().toPath().resolve("assets"), plugin.getLogger());
         load(ConfigLoader.loadAllUiConfigs(new File(plugin.getDataFolder(), "ui")));
         plugin.getLogger().info("Loaded " + loadedConfigs.size() + " UI configs");
     }
@@ -57,7 +60,7 @@ public class GuiManager {
         UiSession session = new UiSession(player, config);
         try {
             Layout layout = new Layout(config, player, VexViewAPI.getPlayerClientWindowWidth(player),
-                    VexViewAPI.getPlayerClientWindowHeight(player));
+                    VexViewAPI.getPlayerClientWindowHeight(player), imageSizes);
             UiSession previous = sessions.put(uid, session);
             try {
                 session.render(layout);
@@ -88,7 +91,7 @@ public class GuiManager {
         ComponentData previous = group.put(id, replacement);
         try {
             Layout old = session.layout;
-            session.render(new Layout(config, player, old.screenW, old.screenH));
+            session.render(new Layout(config, player, old.screenW, old.screenH, imageSizes));
         } catch (RuntimeException failure) {
             if (previous == null) group.remove(id); else group.put(id, previous);
             if (group.isEmpty()) config.getGroups().remove(replacement.getGroupId());
@@ -105,7 +108,7 @@ public class GuiManager {
         if (session.layout.screenW == width && session.layout.screenH == height) return;
         if (session.opened && session.currentGui() == null) return;
         try {
-            session.render(new Layout(session.config, player, width, height));
+            session.render(new Layout(session.config, player, width, height, imageSizes));
         } catch (IllegalArgumentException ex) {
             warn(session.config.getFileName(), ex);
         }

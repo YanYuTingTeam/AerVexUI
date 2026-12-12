@@ -152,10 +152,35 @@ groups:
 | `%` | `50%` | `x`、`width` 按父容器宽度，`y`、`height` 按父容器高度 |
 | `vw` | `50vw`        | 相对于屏幕宽度 |
 | `vh` | `50vh`        | 相对于屏幕高度 |
+| `mw` | `50mw` | 当前组件原始宽度的 50%，单独写 `mw` 等于 `100mw` |
+| `mh` | `50mh` | 当前组件原始高度的 50%，单独写 `mh` 等于 `100mh` |
 
 支持小数、括号、四则运算和混合单位，如 `12.5%`、`(50 + 10)%`、`(50% - 10px)`、`100vw - 20px`。`vw` 和 `vh` 始终使用屏幕尺寸，即使它们出现在另一个轴的表达式中。
 
 除自动测量的文本外，组件必须提供宽高。最终宽高四舍五入后必须大于零。坐标允许负数。错误单位、非法原点、无效引用、除零等错误会记录在控制台，打开失败或动态修改失败时保留原界面。
+
+### 按原图尺寸布局
+
+`mw` 和 `mh` 始终取素材原始尺寸。原图为 320×180 时，下面的 `logo` 居中显示为 160×90。`x`、`y`、`width`、`height` 和滑动动画的起点、终点都能使用这两个单位。
+
+```yaml
+groups:
+  main:
+    logo:
+      type: image
+      assets: '[local]icons/logo.png'
+      origin: center-center
+      width: 50mw
+      height: 50mh
+```
+
+如果要让图片宽度随窗口变化并保持原图比例，可以把上面两行尺寸改成 `width: '50%'` 和 `height: 'main.logo.width * mh / mw'`。其他组件也可以引用 `main.logo.mw`、`main.logo.mh` 取得原图的 320、180，或用 `main.logo.width`、`main.logo.height` 取得布局宽高。
+
+- `[local]icons/logo.png` 的客户端文件需要在服务端 `plugins/AerVexUI/assets/icons/logo.png` 放一份同路径副本。插件在启动和 `/aervexui reload` 时读取图片头，缓存尺寸。更新图片后重载并重新打开即可。该目录只用于读取尺寸，不向客户端分发贴图。
+- `[base64]` 图片可直接读取原始宽高。网络图片和仅存于客户端的图片可以在组件内设置 `original-width: 320`、`original-height: 180`，无需服务端副本。插件不会联网下载图片。
+- 两个 `original-*` 字段按轴独立覆盖自动测量值，支持正整数或 `auto`。仅在用到原始尺寸时才需要对应的值。获取失败会提示配置错误并保留原界面。
+- `image` 和 `button` 使用 `assets`，按钮悬停图不影响尺寸。窗口使用 `window.title` 背景图，也可在 `window` 下设置 `original-width`、`original-height`。文本取占位符替换后、应用 `scale` 且尚未自动换行的估算宽高。色块原图为 1×1。输入框没有固有尺寸，需要显式提供对应值。
+- `-create` 和 `-set` 支持 `--original-width`、`--original-height`。例如 `-set -g main -r logo --width 75mw --height 75mh`。更换图片后，自动测量会跟随新图片，显式覆盖值一直生效，直到改为 `auto`。
 
 ### 组件通用字段
 
@@ -301,7 +326,7 @@ bg_block:
 分组id.组件id.属性
 ```
 
-支持的属性：`x`、`y`、`width`(或 `w`)、`height`(或 `h`)
+可引用的属性包括 `x`、`y`、`width`（或 `w`）、`height`（或 `h`）、`mw`（原始宽度）和 `mh`（原始高度）。
 
 ### 示例
 

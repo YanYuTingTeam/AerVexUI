@@ -4,6 +4,7 @@ import com.aermini.vexui.config.ComponentData;
 import com.aermini.vexui.config.UiConfig;
 import org.bukkit.entity.Player;
 
+import java.awt.Dimension;
 import java.util.*;
 import java.util.function.DoubleSupplier;
 
@@ -12,17 +13,28 @@ import static com.aermini.vexui.engine.UnitResolver.*;
 /** One screen snapshot. References read logical offsets, never already anchored or animated positions. */
 public final class Layout {
     public final int screenW, screenH, x, y, width, height;
+    public final String background;
     public final Map<String, Box> boxes = new LinkedHashMap<>();
     private final UiConfig config;
     private final Map<String, Double> values = new HashMap<>();
     private final Set<String> resolving = new LinkedHashSet<>();
     private final Map<ComponentData, TextLayout> texts = new HashMap<>();
+    private final Map<ComponentData, List<String>> textSources = new HashMap<>();
+    private final Map<ComponentData, String> assets = new HashMap<>();
+    private final Map<ComponentData, Dimension> originals = new HashMap<>();
+    private final ImageSizes imageSizes;
     private final Player player;
 
     public Layout(UiConfig config, Player player, int screenW, int screenH) {
+        this(config, player, screenW, screenH, new ImageSizes());
+    }
+
+    public Layout(UiConfig config, Player player, int screenW, int screenH, ImageSizes imageSizes) {
         if (screenW <= 0 || screenH <= 0) throw new IllegalArgumentException("客户端窗口尺寸不可用");
         this.config = config;
         this.player = player;
+        this.imageSizes = imageSizes;
+        this.background = config.isNoPointer() ? "" : PlaceholderEngine.replace(window("title", ""), player);
         this.screenW = screenW;
         this.screenH = screenH;
         String root = origin(config.getOrigin());
@@ -55,7 +67,7 @@ public final class Layout {
         String expr = window(key, "0");
         if (expr.equals("-1")) return -1; // VexView's per-axis auto-center sentinel
         int screen = horizontal ? screenW : screenH;
-        double offset = evaluate("window." + key, expr, () -> screen);
+        double offset = evaluate(null, "window." + key, expr, () -> screen);
         return position(offset, horizontal ? width : height, anchor, screen, horizontal);
     }
 
@@ -63,7 +75,7 @@ public final class Layout {
         int screen = horizontal ? screenW : screenH;
         if (config.isNoPointer()) return screen;
         String field = horizontal ? "width" : "height";
-        return size("window." + field, evaluate("window." + field, window(field, horizontal ? "200" : "150"), () -> screen));
+        return size("window." + field, evaluate(null, "window." + field, window(field, horizontal ? "200" : "150"), () -> screen));
     }
 
     private static int size(String name, double value) {
@@ -72,13 +84,13 @@ public final class Layout {
         return n;
     }
 
-    private double evaluate(String key, String expr, DoubleSupplier base) {
+    private double evaluate(ComponentData owner, String key, String expr, DoubleSupplier base) {
         Double cached = values.get(key);
         if (cached != null) return cached;
         if (!resolving.add(key)) throw new IllegalArgumentException("布局循环引用 " + resolving + " -> " + key);
         if (resolving.size() > 128) throw new IllegalArgumentException("布局依赖过深 " + key);
         try {
-            double result = new UnitResolver(screenW, screenH, base, this::reference, expr).evaluate();
+            double result = new UnitResolver(screenW, screenH, base, name -> reference(owner, name), expr).evaluate();
             values.put(key, result);
             return result;
         } catch (IllegalArgumentException ex) {
@@ -88,7 +100,8 @@ public final class Layout {
         }
     }
 
-    private double reference(String path) {
+    private double reference(ComponentData owner, String path) {
+        if (path.equals("mw") || path.equals("mh")) return original(owner, path.equals("mw"));
         String[] parts = path.split("\\.");
         ComponentData c = config.findComponent(parts[0], parts[1]);
         if (c == null) throw new IllegalArgumentException("组件不存在 " + path);
@@ -99,6 +112,8 @@ public final class Layout {
     private double field(ComponentData c, String prop) {
         String expr;
         switch (prop) {
+            case "mw": return original(c, true);
+            case "mh": return original(c, false);
             case "x": expr = c.getXExpr(); break;
             case "y": expr = c.getYExpr(); break;
             case "width": expr = c.getWidthExpr(); break;
@@ -112,7 +127,44 @@ public final class Layout {
             return horizontal ? text.width : text.height;
         }
         String key = c.key() + "." + prop;
-        return evaluate(key, expr == null ? "0" : expr, () -> parent(horizontal));
+        return evaluate(c, key, expr == null ? "0" : expr, () -> parent(horizontal));
+    }
+
+    private String asset(ComponentData c) {
+        return assets.computeIfAbsent(c, key -> PlaceholderEngine.replace(key.getAssets(), player));
+    }
+
+    private List<String> lines(ComponentData c) {
+        return textSources.computeIfAbsent(c, key -> PlaceholderEngine.replaceList(key.getText(), player));
+    }
+
+    // A null owner means the window background. Original sizes never depend on the displayed box.
+    private int original(ComponentData c, boolean horizontal) {
+        String key = horizontal ? "original-width" : "original-height";
+        String explicit = c == null ? window(key, "auto") : c.getExtraProps().getOrDefault(key, "auto").trim();
+        if (!"auto".equalsIgnoreCase(explicit)) {
+            try {
+                int value = Integer.parseInt(explicit);
+                if (value > 0) return value;
+            } catch (NumberFormatException ignored) { }
+            throw new IllegalArgumentException(key + " 必须为正整数或 auto");
+        }
+        Dimension size = originals.computeIfAbsent(c, this::measureOriginal);
+        return horizontal ? size.width : size.height;
+    }
+
+    private Dimension measureOriginal(ComponentData c) {
+        if (c == null) return imageSizes.lookup(background);
+        switch (c.getType().toLowerCase(Locale.ROOT)) {
+            case "image": case "button":
+                if (asset(c) == null) throw new IllegalArgumentException(c.key() + " 缺少 assets");
+                return imageSizes.lookup(asset(c));
+            case "text":
+                TextLayout natural = new TextLayout(lines(c), c.getScale(), 0);
+                return new Dimension(natural.width, natural.height);
+            case "color": return new Dimension(1, 1);
+            default: throw new IllegalArgumentException(c.key() + " 没有固有尺寸，请配置 original-width、original-height");
+        }
     }
 
     private TextLayout text(ComponentData c) {
@@ -121,7 +173,7 @@ public final class Layout {
         boolean wrap = Boolean.parseBoolean(c.getExtraProps().get("wrap"));
         boolean fixed = c.getWidthExpr() != null && !"auto".equalsIgnoreCase(c.getWidthExpr());
         int limit = wrap && fixed ? size(c.key() + ".width", field(c, "width")) : 0;
-        result = new TextLayout(PlaceholderEngine.replaceList(c.getText(), player), c.getScale(), limit);
+        result = new TextLayout(lines(c), c.getScale(), limit);
         texts.put(c, result);
         return result;
     }
@@ -130,11 +182,12 @@ public final class Layout {
         public final ComponentData component;
         public final int x, y, w, h, textX, textY;
         public final List<String> lines;
-        public final String anchor;
+        public final String anchor, asset;
         public final AnimationManager animation;
 
         private Box(ComponentData c, String root) {
             component = c;
+            asset = asset(c);
             anchor = c.getOrigin() == null ? root : origin(c.getOrigin());
             w = size(c.key() + ".width", field(c, "width"));
             h = size(c.key() + ".height", field(c, "height"));
@@ -166,7 +219,7 @@ public final class Layout {
                 case "bottom": if (!horizontal) return pixels(height + 1.0); break;
                 default:
                     int base = horizontal ? width : height;
-                    double offset = new UnitResolver(screenW, screenH, () -> base, Layout.this::reference, value).evaluate();
+                    double offset = new UnitResolver(screenW, screenH, () -> base, name -> reference(component, name), value).evaluate();
                     return position(offset, horizontal ? w : h, anchor, base, horizontal);
             }
             throw new IllegalArgumentException("动画方向与坐标轴不符 " + value);

@@ -23,20 +23,19 @@ final class ComponentBuilder {
         AnimationManager.Point point = box.animation == null ? null : box.animation.at(elapsed);
         int x = (point == null ? box.x : point.x) + box.textX;
         int y = (point == null ? box.y : point.y) + box.textY;
-        String assets = c.getAssets();
+        String assets = box.asset;
         switch (c.getType().toLowerCase(Locale.ROOT)) {
             case "color":
                 if (c.getColor() == null) return null;
                 return new VexImage(ColorBlockCache.getUrl(c.getColor(), c.getOpacity()), x, y, box.w, box.h);
             case "image":
                 if (assets == null) return null;
-                return new VexImage(PlaceholderEngine.replace(assets, player), x, y, box.w, box.h);
+                return new VexImage(assets, x, y, box.w, box.h);
             case "button":
                 if (assets == null) return null;
-                String normal = PlaceholderEngine.replace(assets, player);
-                String hover = c.getAssets2() == null ? normal : PlaceholderEngine.replace(c.getAssets2(), player);
+                String hover = c.getAssets2() == null ? assets : PlaceholderEngine.replace(c.getAssets2(), player);
                 String name = c.getName() == null ? "" : PlaceholderEngine.replace(c.getName(), player);
-                return new VexButton(c.getReactId(), name, normal, hover, x, y, box.w, box.h);
+                return new VexButton(c.getReactId(), name, assets, hover, x, y, box.w, box.h);
             case "text":
                 return new VexText(x, y, box.lines, c.getScale());
             case "input":
