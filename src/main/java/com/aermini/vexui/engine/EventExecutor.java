@@ -91,7 +91,7 @@ public class EventExecutor {
                 case "-open":
                 case "-close": {
                     String id = String.join(" ", parts).trim();
-                    if (id.contains("%")) id = PlaceholderEngine.replace(id, player).trim();
+                    if (!id.isEmpty()) id = PlaceholderEngine.replace(id, player).trim();
                     if (id.isEmpty()) id = config.getFileName();
                     if (type.equals("-close")) {
                         manager.closeGui(player, id);

@@ -27,8 +27,8 @@ public class AerVexUI extends JavaPlugin {
             Bukkit.getPluginManager().disablePlugin(this);
             return;
         }
-        if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
-            PlaceholderEngine.setPapiEnabled(true);
+        PlaceholderEngine.reload();
+        if (PlaceholderEngine.isPapiEnabled()) {
             getLogger().info("你已装载 PlaceholderAPI");
         }
         ConfigLoader.init(this);

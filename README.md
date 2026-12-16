@@ -369,11 +369,11 @@ groups:
 
 ## 占位符
 
-以下占位符可在 `text`、`assets`、命令等所有文本字段中使用：
+以下变量可用于 `text`、按钮的 `name`、`assets` / `assets2`、窗口背景 `title`、输入框初始文字以及 `-msg`、`-cmd`、`-console`、`-open`、`-close` 的参数.
 
 | 占位符 | 说明           |
 |--------|--------------|
-| `%player_name%` | 玩家名称         |
+| `%player%`、`{player}`、`%player_name%` | 玩家名称         |
 | `%player_displayname%` | 玩家显示名        |
 | `%player_health%` | 玩家当前血量(int)  |
 | `%player_level%` | 玩家经验等级       |
@@ -382,7 +382,30 @@ groups:
 | `%player_z%` | 玩家 Z 坐标(int) |
 | `%player_world%` | 玩家所在世界名      |
 
-如果 PlaceholderAPI 存在，支持使用占位符
+### 使用 PlaceholderAPI
+
+1. 在运行 AerVexUI 的 Bukkit 服安装 PlaceholderAPI 和所需扩展, 重启服务器. 已有 PlaceholderAPI 时, 新增或更新扩展后可执行 `/papi reload` 和 `/aervexui reload`
+2. 用 `/papi parse me %vault_eco_balance%` 检查变量. 这个例子需要 Vault 扩展和经济插件, 也可换成自己插件注册的变量
+3. 在组件里直接写 `%标识符_参数%`, 重新打开 UI 查看结果. 动画播放时不会每帧重新请求变量
+
+```yaml
+balance:
+  type: text
+  x: 10
+  y: 12
+  text:
+    - '玩家 %player%'
+    - '余额 %vault_eco_balance%'
+```
+
+```yaml
+event:
+  onClick:
+    - '-msg &a%player% 的余额为 %vault_eco_balance%'
+    - '-console aersign open %player%'
+```
+
+`%player%` 和 `{player}` 始终取当前玩家真实名. 其他变量先交给 PlaceholderAPI, 未安装、扩展报错或未识别时再用上表内置值. 其他未知变量保留原文. 控制台命令只使用可信的变量, 不要将玩家可以自由编辑的文字拼入命令.
 
 ---
 
